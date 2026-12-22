@@ -64,7 +64,7 @@ How the runtime provides what a workflow engine would:
 | Recovery | a restarted worker immediately expires the leases of its own previous incarnation; other workers reclaim expired leases after the TTL. No manual state edits |
 | Exactly-once state transitions | conditional updates checked against the **lease epoch** (fencing token), job status, deadline and approval status inside the write transaction |
 | Durable timers | retry back-off (`ready_at`) and deadlines (`deadline_at`) are columns; idempotent sweepers in the API and in every worker enforce them, so they survive restarts |
-| Workload control | the claim transaction counts active leases globally and per tenant and refuses to exceed the limits; admission control counts queued jobs |
+| Workload control | the claim transaction counts active leases globally and per tenant and refuses to exceed the limits; admission control counts all unfinished jobs |
 
 Limits of the choice: SQLite serializes all writers on one host, so this is a
 single-node design (multiple worker processes on one machine). The same schema
@@ -300,12 +300,15 @@ conflicting action observes the new state and becomes a no-op (`late`,
 * **Global limit** `max_active_steps` (4) and **per-tenant limit**
   `max_active_per_tenant` (3) on concurrently executing steps, across all
   worker processes (counted from active leases inside the claim transaction).
-* **Admission**: at most `max_queued_jobs` (200) unfinished jobs that need a
-  slot (`QUEUED` + `RUNNING`), and `max_queued_per_tenant` (100). Above that,
-  `POST /jobs` returns **429** with `Retry-After`; every decision is recorded in
-  `admissions`.
-* Jobs in `WAITING_EVENT` hold no slot and are not counted as queued; they
-  are still bounded indirectly by the per-tenant admission limit at creation.
+* **Admission**: at most `max_queued_jobs` (200) unfinished jobs globally
+  (`QUEUED`, `RUNNING`, and `WAITING_EVENT`) and `max_queued_per_tenant` (100).
+  At either limit, new jobs receive **429** with `Retry-After`; duplicate
+  creation requests still return the existing job. Every decision is
+  recorded in `admissions`.
+* Jobs in `WAITING_EVENT` hold no execution slot but retain their admission
+  reservation. Approval or rejection can therefore resume a job without
+  exceeding the admission limits. Only terminal transitions release its
+  admission capacity. The load scenarios in Part 3 do not require approval.
 * **Fair policy** (`policy=fair`): weighted fair queuing at step boundaries.
   Each tenant has a virtual time `vtime` = service received / weight. The next
   step goes to the eligible tenant (below its concurrency cap) with the lowest
@@ -462,7 +465,7 @@ with environment variables `HARNESS_<NAME>` (e.g. `HARNESS_POLICY=fifo`).
 | `lease_ttl_s` / `heartbeat_s` | 6 / 1 | |
 | `poll_s` / `sweep_s` | 0.05 / 0.25 | |
 | `max_active_steps` / `max_active_per_tenant` | 4 / 3 | 0 = no per-tenant cap |
-| `max_queued_jobs` / `max_queued_per_tenant` | 200 / 100 | admission limits |
+| `max_queued_jobs` / `max_queued_per_tenant` | 200 / 100 | unfinished-job admission limits, including pending approvals |
 | `policy` | `fair` | `fair` or `fifo` |
 | `aging_s` | 10 | seconds of waiting per +1 priority |
 | `tenant_weights` | | e.g. `alice=2,bob=1` |

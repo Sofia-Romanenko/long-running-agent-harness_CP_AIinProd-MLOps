@@ -82,6 +82,48 @@ def test_admission_limit_rejects_observably(conn, cfg):
     mk(conn, cfg, "b0", tenant="bob")  # other tenants are still admitted
 
 
+@pytest.mark.parametrize("limit", ["global", "tenant"])
+def test_waiting_jobs_count_towards_admission_limit(conn, cfg, limit):
+    cfg.max_active_steps = 1
+    cfg.max_queued_jobs = 2 if limit == "global" else 50
+    cfg.max_queued_per_tenant = 2 if limit == "tenant" else 0
+
+    waiting = []
+    for key in ("first", "second"):
+        job, _ = mk(conn, cfg, key, require_approval=True)
+        aid = drive_to_waiting(conn, cfg, job["job_id"])
+        waiting.append((job["job_id"], aid))
+
+    # Waiting frees execution capacity, not admission capacity.
+    assert store.stats(conn)["active_steps"] == 0
+    assert store.stats(conn)["waiting_event"] == 2
+    with pytest.raises(m.AdmissionRejected, match=f"{limit} .*limit reached"):
+        mk(conn, cfg, "overflow")
+
+    # Idempotent replays remain valid even when admission is full.
+    same, created = mk(conn, cfg, "first", require_approval=True)
+    assert not created and same["job_id"] == waiting[0][0]
+
+    # Approving both jobs consumes no additional admission capacity.
+    for i, (job_id, approval_id) in enumerate(waiting):
+        reply = store.submit_event(conn, cfg, {
+            "event_id": f"approve-{i}", "job_id": job_id,
+            "type": m.EV_APPROVAL_GRANTED, "payload": {"approval_id": approval_id},
+        })
+        assert reply["outcome"] == "applied"
+    assert store.stats(conn)["jobs_by_status"] == {m.RUNNING: 2}
+    with pytest.raises(m.AdmissionRejected):
+        mk(conn, cfg, "overflow-again")
+
+    # Only a terminal transition releases admission capacity.
+    claim = store.claim_next(conn, cfg, "w/1", MAXA)
+    assert claim.step_name == "publish"
+    assert store.claim_next(conn, cfg, "w/1", MAXA) is None
+    assert store.complete_step(conn, cfg, claim, result(m.Succeed())) == "committed"
+    _, created = mk(conn, cfg, "replacement")
+    assert created
+
+
 # ---------------------------------------------------------------- events
 
 def test_approval_dedup_and_correlation(conn, cfg):

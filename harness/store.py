@@ -110,16 +110,20 @@ def create_job(conn, cfg: Config, req: dict) -> tuple[dict, bool]:
                          "VALUES (?,?,?,?,?)", (tenant, row["job_class"], t, "duplicate", row["job_id"]))
             return dict(row), False
 
-        queued_total = conn.execute(
-            "SELECT COUNT(*) FROM jobs WHERE status IN ('QUEUED','RUNNING')").fetchone()[0]
-        queued_tenant = conn.execute(
-            "SELECT COUNT(*) FROM jobs WHERE status IN ('QUEUED','RUNNING') AND tenant_id=?",
+        # Admission bounds all unfinished jobs, not just runnable work.
+        # WAITING_EVENT jobs release their execution leases but retain their
+        # admission reservation until terminal, so a burst of approvals cannot
+        # bypass either admission limit.
+        unfinished_total = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('QUEUED','RUNNING','WAITING_EVENT')").fetchone()[0]
+        unfinished_tenant = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('QUEUED','RUNNING','WAITING_EVENT') AND tenant_id=?",
             (tenant,)).fetchone()[0]
         reason = None
-        if queued_total >= cfg.max_queued_jobs:
-            reason = f"global queue limit reached ({queued_total}/{cfg.max_queued_jobs})"
-        elif cfg.max_queued_per_tenant and queued_tenant >= cfg.max_queued_per_tenant:
-            reason = f"tenant queue limit reached ({queued_tenant}/{cfg.max_queued_per_tenant})"
+        if unfinished_total >= cfg.max_queued_jobs:
+            reason = f"global queue limit reached ({unfinished_total}/{cfg.max_queued_jobs})"
+        elif cfg.max_queued_per_tenant and unfinished_tenant >= cfg.max_queued_per_tenant:
+            reason = f"tenant queue limit reached ({unfinished_tenant}/{cfg.max_queued_per_tenant})"
         if reason:
             conn.execute("INSERT INTO admissions (tenant_id, job_class, at, outcome, reason) "
                          "VALUES (?,?,?,?,?)", (tenant, req.get("job_class"), t, "rejected", reason))

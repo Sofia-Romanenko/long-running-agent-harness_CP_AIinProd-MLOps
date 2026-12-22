@@ -58,7 +58,7 @@ class Config:
     # --- workload control ---
     max_active_steps: int = 4          # global concurrently executing steps (all workers)
     max_active_per_tenant: int = 3     # concurrently executing steps per tenant (0 = no cap)
-    max_queued_jobs: int = 200         # admitted-but-unfinished jobs that need a slot (excl. WAITING_EVENT)
+    max_queued_jobs: int = 200         # all admitted unfinished jobs incl. WAITING_EVENT
     max_queued_per_tenant: int = 100
     policy: str = "fair"               # "fair" (weighted fair + aging) or "fifo"
     aging_s: float = 10.0              # +1 effective priority per aging_s seconds of waiting

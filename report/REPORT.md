@@ -422,7 +422,12 @@ keeps one tenant from occupying every slot; aging inside a tenant prevents
 priority starvation; an idle tenant re-enters at the current virtual time so
 it cannot bank credit. Under sustained overload the queues grow until
 admission control rejects new jobs with 429 (`max_queued_per_tenant` first
-hits the heavy tenant, `max_queued_jobs` hits everyone); admitted jobs whose
+hits the heavy tenant, `max_queued_jobs` hits everyone). The current admission
+policy counts every unfinished job, including jobs awaiting approval, while
+execution slots remain available to other work. Returning from approval
+cannot bypass either limit. This policy was hardened after the original
+measurements, which used jobs that did not require approval in Part 3.
+Admitted jobs whose
 deadline passes in the queue end as `TIMED_OUT`. Bounded queues keep waiting
 time bounded; the cost is rejected and expired work, which Part 3 counts.
 
