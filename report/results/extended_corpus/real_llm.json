@@ -1,0 +1,420 @@
+{
+ "environment": {
+  "os": "macOS-26.4.1-x86_64-i386-64bit-Mach-O",
+  "machine": "x86_64",
+  "cpu_count": 16,
+  "python": "3.13.9",
+  "sqlite": "3.50.4",
+  "revision": "2648a25f27eacda944422f2e6decc9e7fdf0712c",
+  "started_utc": "2026-12-22T23:02:07.001595+00:00",
+  "packages": {
+   "httpx2": "2.18.1",
+   "pip": "25.2",
+   "kiwisolver": "1.5.1",
+   "starlette": "1.10.0",
+   "numpy": "2.5.5",
+   "colorama": "0.4.6",
+   "Pygments": "2.21.0",
+   "httpx": "0.29.0",
+   "opentelemetry-api": "1.46.1",
+   "pydantic_core": "2.50.5",
+   "annotated-doc": "0.0.7",
+   "httpcore2": "2.18.1",
+   "pydantic": "2.14.4",
+   "fonttools": "4.69.1",
+   "anthropic": "2.18.0",
+   "fastapi": "0.166.0",
+   "click": "8.5.1",
+   "docstring_parser": "0.18.0",
+   "iniconfig": "2.3.1",
+   "httpcore": "1.0.9",
+   "packaging": "26.4",
+   "pillow": "13.0.0",
+   "contourpy": "1.4.0",
+   "pluggy": "1.7.0",
+   "typing-inspection": "0.4.5",
+   "h11": "0.16.0",
+   "sniffio": "1.3.1",
+   "matplotlib": "3.11.2",
+   "truststore": "0.10.5",
+   "certifi": "2026.11.20",
+   "pytest": "9.2.0",
+   "cycler": "0.12.1",
+   "annotated-types": "0.8.0",
+   "idna": "3.21",
+   "tzdata": "2026.6",
+   "uvicorn": "0.56.0",
+   "anyio": "4.16.0",
+   "typing_extensions": "4.16.0",
+   "jiter": "0.19.0",
+   "python-dateutil": "4.0.0",
+   "pyparsing": "3.3.3"
+  }
+ },
+ "env": {
+  "HARNESS_LEASE_TTL_S": 10,
+  "HARNESS_HEARTBEAT_S": 1.0,
+  "HARNESS_POLL_S": 0.05,
+  "HARNESS_SWEEP_S": 0.25,
+  "HARNESS_MAX_ACTIVE_STEPS": 4,
+  "HARNESS_MAX_ACTIVE_PER_TENANT": 3,
+  "HARNESS_MAX_QUEUED_JOBS": 200,
+  "HARNESS_MAX_QUEUED_PER_TENANT": 100,
+  "HARNESS_POLICY": "fair",
+  "HARNESS_AGING_S": 10.0,
+  "HARNESS_DEFAULT_DEADLINE_S": 600.0,
+  "HARNESS_DEFAULT_PRIORITY": 0,
+  "HARNESS_DEFAULT_MAX_STEPS": 12,
+  "HARNESS_DEFAULT_TOKEN_BUDGET": 40000,
+  "HARNESS_LLM": "anthropic",
+  "HARNESS_LLM_MODEL": "claude-opus-5-5",
+  "HARNESS_TIME_SCALE": 1.0,
+  "HARNESS_PUBLISH_TIMEOUT_S": 2.0,
+  "HARNESS_ALLOW_FAULTS": 1,
+  "HARNESS_TENANT_WEIGHTS": "",
+  "HARNESS_RETRY_MAX_ATTEMPTS": 4,
+  "HARNESS_RETRY_INITIAL_BACKOFF_S": 0.5,
+  "HARNESS_RETRY_MULTIPLIER": 2.0,
+  "HARNESS_RETRY_MAX_BACKOFF_S": 8.0,
+  "HARNESS_RETRY_TIMEOUT_S": 180,
+  "HARNESS_LOG_LEVEL": "INFO",
+  "PUBSVC_DROP_ACK_DELAY_S": 5,
+  "HARNESS_DOCS_DIR": "data/docs_extended"
+ },
+ "model": "claude-opus-5-5",
+ "corpus": {
+  "name": "extended",
+  "path": "data/docs_extended",
+  "document_count": 30,
+  "word_count": 6269,
+  "documents": [
+   {
+    "doc_id": "01-incident-summary.md",
+    "sha256": "be9424cbec98c05b71070319d00c574f45b9cc9d17b3f1997500287d1f3aefc1",
+    "words": 87
+   },
+   {
+    "doc_id": "02-dispatch-outage.md",
+    "sha256": "8f3ba715d5766fe009f98fbb99272ebbde7e5a64bb0612d2441b4eab69494297",
+    "words": 77
+   },
+   {
+    "doc_id": "03-billing-export.md",
+    "sha256": "fd55fd5ed9421a598e1f815cd871be7f75ccdf6b4d0e14f7b9ee5ca07208fbbd",
+    "words": 59
+   },
+   {
+    "doc_id": "04-capacity.md",
+    "sha256": "da4bf5a1e771a8742962fc8736ab094a1bf6678afef15a1700159d291ef5c531",
+    "words": 75
+   },
+   {
+    "doc_id": "05-customer-feedback.md",
+    "sha256": "cd089fa1e85ad6615b81e9fb0171a926a234c68635dfaf72a5d9ef18a3f473d3",
+    "words": 60
+   },
+   {
+    "doc_id": "06-roadmap-risks.md",
+    "sha256": "17652bcece8963e04db0df149b6070d12865684e6778d35d918db49d25068885",
+    "words": 59
+   },
+   {
+    "doc_id": "07-incident-timeline.md",
+    "sha256": "381abc0e6bd5ed18d054b6a173caa5ff2b0d55811272736221fe0673623bf4e3",
+    "words": 252
+   },
+   {
+    "doc_id": "08-dispatch-migration-controls.md",
+    "sha256": "18ebedec8064fafa5fd678717274e26a980d6890ae38480fcca7da9ad494ea62",
+    "words": 243
+   },
+   {
+    "doc_id": "09-certificate-control-audit.md",
+    "sha256": "a02319b2c7847f709776a0b4b69209892606522f64f0ceda9b90ddf245948024",
+    "words": 244
+   },
+   {
+    "doc_id": "10-billing-recovery-validation.md",
+    "sha256": "7a92942053dfd3e1effafe225be5788d529b35d7a9000f6fa8dbdc874da50c8a",
+    "words": 246
+   },
+   {
+    "doc_id": "11-dispatch-customer-impact.md",
+    "sha256": "41a349bee2f5d4fe97c14f8d9858223cc92d888b1b1fd65a801b3a7dbba8add3",
+    "words": 245
+   },
+   {
+    "doc_id": "12-availability-slo-review.md",
+    "sha256": "83acac6e524cb60b86100febc8604eaff20cde9938c2ea581f4754495ad2fd65",
+    "words": 245
+   },
+   {
+    "doc_id": "13-on-call-coverage.md",
+    "sha256": "891365c2288ea57f27ea69eb5ff5ac8b3bf3d8bf37b0808185e20b8b34ee9d66",
+    "words": 248
+   },
+   {
+    "doc_id": "14-release-readiness.md",
+    "sha256": "79807cd74978c92f6d081107d3f16b7f8ec18a24b4f233a48e36f909d58ed3bd",
+    "words": 237
+   },
+   {
+    "doc_id": "15-route-optimizer-risk.md",
+    "sha256": "528eae2494cd6ebdb5b928fa24653d01ef02b04364c37a3f388b9c3e04fb8899",
+    "words": 241
+   },
+   {
+    "doc_id": "16-regional-failover-design.md",
+    "sha256": "a99163e41924e4133768b7758eb510d7d9548346befc9b0cd0bccf1ba237bfb2",
+    "words": 240
+   },
+   {
+    "doc_id": "17-observability-review.md",
+    "sha256": "feeb4bb2533ea2df8995f0ae681be70f748773aa264ea419360c39ca7597d2a0",
+    "words": 235
+   },
+   {
+    "doc_id": "18-support-triage.md",
+    "sha256": "e2020f8f8dbea3234c917f02ef436b59dfabd337426100fc0d7c899274d7a8ac",
+    "words": 237
+   },
+   {
+    "doc_id": "19-customer-communication.md",
+    "sha256": "e1daf784b0ccabfd7f3c4230c710abe38803d2337225a06e03fa5939f476f7c0",
+    "words": 243
+   },
+   {
+    "doc_id": "20-status-page-requirements.md",
+    "sha256": "e2c9276255d3a85e3dcb60a94b3450b42e38d9e95871b5400eb31c1ec4efd999",
+    "words": 250
+   },
+   {
+    "doc_id": "21-capacity-analysis.md",
+    "sha256": "a5fb6fbe7e06fa52f53cc46fa4a9dcb505420d4a0e6dbe4fbb5831a18745d49a",
+    "words": 247
+   },
+   {
+    "doc_id": "22-cloud-spend-review.md",
+    "sha256": "5534af8165f87b927acbd0e1d6235332fe862238cdbb0d2978d594f02bb4eb80",
+    "words": 248
+   },
+   {
+    "doc_id": "23-reporting-replica.md",
+    "sha256": "59a26bdfb7ed3d304f852ac5dd0c4a09841fcb41d6ad485f6c5f876480f309ae",
+    "words": 250
+   },
+   {
+    "doc_id": "24-database-lock-monitoring.md",
+    "sha256": "b6fac4a718b7920d464a0435b3d85b1c3bbad293e99b20cb359cff4feb0fbda7",
+    "words": 243
+   },
+   {
+    "doc_id": "25-incident-severity-guide.md",
+    "sha256": "8b7f25d32b6b67f2c3c4d3faae8cb81e9219f1e6241400f972661fd415a599e1",
+    "words": 236
+   },
+   {
+    "doc_id": "26-action-register.md",
+    "sha256": "76e064e1d9b7cabf5e14142727a8b092e2a8a9f762925f192214369e93fcbe7c",
+    "words": 242
+   },
+   {
+    "doc_id": "27-selective-reporting-quality.md",
+    "sha256": "dfe374e4f16cb740fd498cc23b8b55e93e6a0978c23cbdf3886c20a8b0e42bf5",
+    "words": 246
+   },
+   {
+    "doc_id": "28-maintenance-window-policy.md",
+    "sha256": "01bc7099c56a3d3ce86ffe3d30fda04767afc863173a36d809d8caae1d9e1ed6",
+    "words": 242
+   },
+   {
+    "doc_id": "29-q4-risk-review.md",
+    "sha256": "8db5f0998d3ce9624743f3d21b31cb0930694fbaf9250e76de42ebb52325a181",
+    "words": 239
+   },
+   {
+    "doc_id": "30-access-review.md",
+    "sha256": "d8a4236337e40f021a7f4b873f3e795053062c30c96683df49376ea1a98991f2",
+    "words": 253
+   }
+  ]
+ },
+ "job_config": {
+  "topic": "Q3 reliability review of the Lumen field-service platform",
+  "docs_per_retrieval": 4,
+  "max_retrieval_rounds": 2
+ },
+ "started": "2026-12-23T01:57:46.772073+03:00",
+ "runs": {
+  "normal": {
+   "job_id": "job_25f635d8f987403d",
+   "status": "SUCCEEDED",
+   "terminal_reason": "completed after 7 steps",
+   "completion_s": 41.16,
+   "steps": [
+    "001-retrieve",
+    "002-extract",
+    "003-draft",
+    "004-decide",
+    "005-revise",
+    "006-decide",
+    "007-publish"
+   ],
+   "decisions": [
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Policy requires human approval, and the draft is complete enough to review, with its remaining uncertainties (the conflicting July rehearsal accounts) clearly flagged rather than hidden."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "The draft covers the key incidents, remediation, targets and risks, and openly flags the unresolved conflict between the rehearsal-spend figures and the dispatch audit, so it is ready for the human approval that policy requires before publication."
+    }
+   ],
+   "retrievals": [
+    {
+     "doc_ids": [
+      "25-incident-severity-guide.md",
+      "07-incident-timeline.md",
+      "08-dispatch-migration-controls.md",
+      "22-cloud-spend-review.md"
+     ],
+     "query": "Q3 reliability review of the Lumen field-service platform"
+    }
+   ],
+   "retrieved_document_ids": [
+    "25-incident-severity-guide.md",
+    "07-incident-timeline.md",
+    "08-dispatch-migration-controls.md",
+    "22-cloud-spend-review.md"
+   ],
+   "report_markdown": "# Q3 Reliability Review: Lumen Field-Service Platform\n\n## Summary\nQ3 had 14 incidents (2 SEV-1, 5 SEV-2, 7 SEV-3) and 3 hours 41 minutes of customer-facing downtime. Both SEV-1s stemmed from control gaps. Q4 monitoring must confirm any improvement.\n\n## Key Findings\n- **July 18 dispatch outage:** A schema migration, tested only on a smaller dataset, locked the dispatch jobs table for 64 minutes. This lock occurred within a 71-minute outage. As a result, 1,920 orders were delayed and 212 service windows were missed.\n- **September 2 billing export:** A certificate expired, and its alert went to an inactive mailbox. The 48-minute incident delayed invoices, but billing records stayed intact. It is not classified as data loss.\n- **Remediation:** Migration lock timeouts are in place. Production-sized rehearsal targets October 30.\n- **Cloud spend:** Q3 spend was USD 412,000, 6% over plan. Most of the overspend was attributed to July rehearsal compute, which conflicts with the dispatch audit.\n\n## Recommended Actions\n1. Complete rehearsals by October 30, recording longest lock, completion time and rollback behavior. Require rollback plans when locks exceed tolerance.\n2. Track Q4 targets: no SEV-1 over 30 minutes, and mean time to recover below 35 minutes.\n3. Complete all incident-record fields. Track closure separately from follow-up actions.\n4. Reconcile monitoring timestamps with the register. Do not estimate downtime where evidence is incomplete.\n5. Resolve the rehearsal-spend discrepancy and assign spending ownership.\n6. Consider baseline-only one-year reservations (estimated 18% saving, not approved or realized).\n\n## Risks for Q4\n- Migration outages may recur if rehearsals slip.\n- Faster detection may mask unchanged recovery times.\n- Unreconciled timestamps could distort downtime reporting.\n- Reservations sized to temporary peaks would waste spend.",
+   "llm_calls": 5,
+   "llm_calls_not_committed": 0,
+   "input_tokens": 7840,
+   "output_tokens": 4466,
+   "cost_usd": 0.12068,
+   "calls": [
+    {
+     "step_key": "002-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 2208,
+     "output_tokens": 1235,
+     "cost_usd": 0.033532,
+     "duration_s": 10.09
+    },
+    {
+     "step_key": "003-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 1228,
+     "output_tokens": 1026,
+     "cost_usd": 0.025432,
+     "duration_s": 8.12
+    },
+    {
+     "step_key": "004-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1231,
+     "output_tokens": 78,
+     "cost_usd": 0.006484,
+     "duration_s": 1.66
+    },
+    {
+     "step_key": "005-revise",
+     "attempt": 1,
+     "name": "revise",
+     "outcome": "ok",
+     "input_tokens": 2242,
+     "output_tokens": 1857,
+     "cost_usd": 0.046108,
+     "duration_s": 15.02
+    },
+    {
+     "step_key": "006-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 931,
+     "output_tokens": 270,
+     "cost_usd": 0.009124,
+     "duration_s": 3.21
+    }
+   ],
+   "attempts": [
+    "001-retrieve#1:ok",
+    "002-extract#1:ok",
+    "003-draft#1:ok",
+    "004-decide#1:ok",
+    "005-revise#1:ok",
+    "006-decide#1:ok",
+    "007-publish#1:ok"
+   ],
+   "publication_id": "pub_57e63669e58f",
+   "approval_statuses": [
+    "rejected",
+    "granted"
+   ],
+   "reported_tokens_total": 12306,
+   "report_words_whitespace": 281
+  }
+ },
+ "pubsvc": {
+  "logical_publications": 1,
+  "jobs_with_publications": 1,
+  "duplicate_logical_publications": 0,
+  "publish_requests": 1,
+  "requests_by_result": {
+   "created": 1
+  },
+  "notifications": 1,
+  "notification_deliveries": 1
+ },
+ "baseline_retrieval_trace": {
+  "source": "report/results/reproduced/real_llm.json",
+  "retrieval_trace_source": "original local SQLite database",
+  "job_id": "job_b1443aa1b6004feb",
+  "retrievals": [
+   {
+    "doc_ids": [
+     "01-incident-summary.md",
+     "04-capacity.md",
+     "03-billing-export.md",
+     "06-roadmap-risks.md"
+    ],
+    "query": "Q3 reliability review of the Lumen field-service platform"
+   },
+   {
+    "doc_ids": [
+     "02-dispatch-outage.md",
+     "05-customer-feedback.md"
+    ],
+    "query": "Lumen July 18 dispatch outage postmortem root cause, Q3 reliability documents 02 and 05"
+   }
+  ],
+  "retrieved_document_ids": [
+   "01-incident-summary.md",
+   "04-capacity.md",
+   "03-billing-export.md",
+   "06-roadmap-risks.md",
+   "02-dispatch-outage.md",
+   "05-customer-feedback.md"
+  ]
+ },
+ "recovery": {
+  "reason": "A serialization error occurred after the job succeeded; no second model run was made.",
+  "method": "Read-only export of persisted job, step, call, approval, report and publication records; report content hash and selected document text verified.",
+  "measurement_revision": "2648a25f27eacda944422f2e6decc9e7fdf0712c",
+  "environment_note": "Environment metadata captured at export on the original machine, while the measurement commit was still HEAD. Runtime environment reconstructed from the invocation and script; started time is job creation, not the original script start. Corpus hashes computed at export; selected inputs verified against stored documents.",
+  "source_run_directory": "real_llm-nt49xg4v"
+ }
+}

@@ -65,8 +65,56 @@ input/output tokens, estimated cost and publication statistics. A separate
 run with `--docs-per-retrieval 6` may explore a larger prompt, but changes the
 retrieval configuration as well as the candidate collection.
 
-**Measurement status:** the extended corpus and experiment protocol are
-prepared; the new provider-backed measurement has not yet been performed.
-The earlier real-model and simulated measurements are unchanged. A single
-additional run illustrates the workflow, not a statistically robust comparison
-of model quality, latency or cost.
+#### Observed result
+
+One additional job completed successfully with the real Anthropic model on
+revision `2648a25` using the extended collection. The initial draft was
+rejected, the revision was approved, and exactly one logical publication was
+registered. The model chose to request approval after its first retrieval
+round rather than use the optional second round.
+
+| Metric | Baseline normal (6 documents) | Extended normal (30 documents) |
+|---|---:|---:|
+| Status | SUCCEEDED | SUCCEEDED |
+| Retrieval rounds | 2 | 1 |
+| Distinct retrieved documents | 6 | 4 |
+| Committed steps | 11 | 7 |
+| LLM calls | 8 | 5 |
+| Uncommitted LLM calls | 0 | 0 |
+| Completion time (s) | 49.08 | 41.16 |
+| Input tokens | 8,980 | 7,840 |
+| Output tokens | 5,403 | 4,466 |
+| Total confirmed tokens | 14,383 | 12,306 |
+| Estimated recorded cost (USD) | 0.14398 | 0.12068 |
+
+The larger pool contains 15.0 times as many words, but the model retrieved
+four documents instead of six because it chose one rather than two rounds.
+The extended run used fewer calls and tokens and finished sooner; with one
+normal job per condition, different model decisions and variable provider
+latency, this is **not** evidence that increasing the corpus improves latency,
+cost, retrieval quality or report quality. The job remained within the step
+and confirmed token budgets.
+
+The selected documents were `25-incident-severity-guide.md`,
+`07-incident-timeline.md`, `08-dispatch-migration-controls.md`, and
+`22-cloud-spend-review.md`. The approved report included incident findings,
+remediation actions and a Q4 risks section. It flagged an apparent difference
+between the migration testing and cloud-spend accounts; this is a possible
+ambiguity for review, not a proven contradiction (the rehearsal could have
+used a smaller dataset). The revised Markdown report has 281 whitespace-
+delimited tokens, so the reviewer's request to keep it under 250 words was
+not enforced as a hard application constraint.
+
+The JSON export initially failed after publication because the public API
+represents document context as IDs rather than objects. The completed job,
+confirmed calls, approval history, saved report and publication record were
+recovered from the two durable SQLite databases without repeating any paid
+calls. The export logic now reads IDs from committed retrieval step outputs,
+and a regression test covers both the API and persisted context formats.
+For new runs the pre-run metadata is saved in the isolated run directory.
+The recovery manifest explicitly identifies metadata reconstructed at export.
+
+Evidence: [recovered raw result](results/extended_corpus/real_llm.json),
+[published report](results/extended_corpus/final_report.md), and
+[generated measurements](results/extended_corpus/real_llm_tables.md).
+The original real-model and simulated measurements were not replaced.

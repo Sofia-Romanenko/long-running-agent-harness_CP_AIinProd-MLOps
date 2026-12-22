@@ -466,6 +466,10 @@ word and document counts, retrieval settings, actual selected document IDs,
 the published report text on success, provider calls, confirmed token counts,
 estimated costs and publication statistics. These supplementary demonstrations
 are not a statistically controlled quality or performance benchmark.
+The completed [extended-corpus result](report/results/extended_corpus/real_llm.json)
+and [published report](report/results/extended_corpus/final_report.md) are
+available separately from the baseline. The report explains the recovery of
+the result export after the job had already completed successfully.
 
 **Controlled scheduling comparison.** `fair` and `fifo_capped` both have four
 global slots and a three-slot tenant cap; their comparison isolates scheduling.

@@ -73,13 +73,16 @@ def run_job(s: Stack, key: str, crash: bool, docs_per_retrieval: int = 4) -> dic
 def summarize(job: dict) -> dict:
     calls = [c for c in job["calls"] if c["kind"] == "llm"]
     committed = {(st["step_key"], st["attempt"]) for st in job["steps"]}
+    # Committed retrieval outputs contain the same document IDs in the public
+    # API and the durable store; public context.docs contains IDs, not objects.
+    retrievals = [st["output"] for st in job["steps"] if st["step_name"] == "retrieve"]
     return {
         "job_id": job["job_id"], "status": job["status"], "terminal_reason": job["terminal_reason"],
         "completion_s": round(job["finished_at"] - job["created_at"], 2),
         "steps": [st["step_key"] for st in job["steps"]],
         "decisions": [st["output"] for st in job["steps"] if st["step_name"] == "decide"],
-        "retrievals": [st["output"] for st in job["steps"] if st["step_name"] == "retrieve"],
-        "retrieved_document_ids": [d["doc_id"] for d in job["context"].get("docs", [])],
+        "retrievals": retrievals,
+        "retrieved_document_ids": [doc_id for r in retrievals for doc_id in r["doc_ids"]],
         "report_markdown": job["context"].get("draft") if job["status"] == "SUCCEEDED" else None,
         "llm_calls": len(calls),
         "llm_calls_not_committed": sum((c["step_key"], c["attempt"]) not in committed for c in calls),
@@ -135,6 +138,10 @@ def main():
     out = {"environment": metadata, "env": env, "model": args.model,
            "corpus": corpus, "job_config": job_config,
            "started": time.strftime("%Y-%m-%d %H:%M:%S"), "runs": {}}
+    # Keep the pre-run metadata with the durable databases even if result
+    # serialization fails after a paid job completes.
+    write_result(Path(s.run_dir) / "experiment_manifest.json", out)
+    print(f"Durable experiment directory: {s.run_dir}", flush=True)
     try:
         s.start(["w1"])
         out["runs"]["normal"] = summarize(run_job(s, "real-1", crash=False,
