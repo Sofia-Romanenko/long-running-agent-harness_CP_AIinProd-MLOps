@@ -288,9 +288,13 @@ discarded.
 * `QUEUED` / `WAITING_EVENT`: cancelled immediately; no step runs afterwards.
 * `RUNNING`: the job becomes `CANCELLED` immediately; no new step is launched.
   The executing step is aborted when the worker notices (sweeper 0.25 s /
-  heartbeat 1 s); its in-flight HTTP call is cancelled client-side. If its
-  result arrives anyway it is discarded. Steps before `publish` have no
-  external side effects, so nothing needs compensation.
+  heartbeat 1 s). The LLM adapter cancels and drains its nested HTTP request
+  before the local step finishes, including when a step times out during the
+  crash-injection probe. This is cooperative client-side cancellation: the
+  remote provider may already have processed the call or may continue
+  processing and bill for it. If a stale step result arrives anyway, it is
+  discarded by the status/epoch check. Steps before `publish` have no
+  publication side effects, so no publication needs compensation.
 * **Publish is the commit point**: once the `publish` step has been claimed
   (`in_commit_phase = 1`), cancellation is rejected (409) and the deadline no
   longer preempts the job; the step's own bounded retries finish it. This
@@ -453,8 +457,9 @@ pytest -q
   concurrency limits, admission reservations during approvals, waiting jobs
   holding no slot, fair vs FIFO order, aging, and step and token budget
   enforcement across approval, retry, and recovery.
-* [tests/test_llm.py](tests/test_llm.py): preflight token budget checks and
-  simulator output limits.
+* [tests/test_llm.py](tests/test_llm.py): preflight token budget checks,
+  simulator output limits, and cancellation/timeout cleanup of the production
+  LLM adapter using a network-free asynchronous provider double.
 * [tests/test_integration.py](tests/test_integration.py) (real processes):
   crash between steps, crash during an LLM call, lost acknowledgment, crash
   after publishing, confirmed token accounting after a crash before step

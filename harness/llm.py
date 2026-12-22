@@ -90,6 +90,7 @@ class AnthropicLLM:
     async def complete(self, *, system: str, prompt: str, max_tokens: int, step: str,
                        sim_output: str, latency_s: float, mid_call=None) -> LLMResponse:
         a = self._anthropic
+        request = None
         try:
             request = asyncio.ensure_future(self.client.beta.messages.create(
                 model=self.model,
@@ -118,6 +119,16 @@ class AnthropicLLM:
             raise PermanentError(f"anthropic {type(e).__name__}: {e}") from e
         except TypeError as e:  # raised by the SDK when no credentials can be resolved
             raise PermanentError(f"anthropic client not configured: {e}") from e
+        finally:
+            if request is not None:
+                # asyncio.wait does not propagate parent cancellation to its
+                # child. A step timeout/cancel must not leave the HTTP task
+                # running after the worker releases its execution slot. Drain
+                # the child, including asynchronous transport cleanup, on all
+                # exit paths without masking the original exception.
+                if not request.done():
+                    request.cancel()
+                await asyncio.gather(request, return_exceptions=True)
         refusal = (f"model refused: {getattr(resp, 'stop_details', None)}"
                    if resp.stop_reason == "refusal" else None)
         text = "".join(b.text for b in resp.content if b.type == "text")

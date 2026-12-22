@@ -207,12 +207,18 @@ whole run.
 7. **Cancellation.** A waiting job is cancelled within a millisecond. A running
    step stops a median 66 ms and at most 0.26 s after the cancel (p95
    0.25 s). The worker's sweeper checks for the status change every 0.25 s
-   and cancels the asyncio task, which also aborts the in-flight HTTP
-   request; the lease is released and the late result, if any, is discarded.
+   and cancels the local asyncio task; the lease is released and the late
+   result, if any, is discarded. These timings were measured with the
+   simulator, not a real provider. The current Anthropic adapter also cancels
+   and drains the nested HTTP task before returning, including when a
+   timeout occurs during the crash probe. Regression tests use an async
+   provider double to verify local cleanup; actual remote computation or
+   billing cannot be guaranteed to stop when the local request is cancelled.
 
 **Cancellation boundaries.** New steps stop being launched at the moment the
-`CANCELLED` transition commits. The running step is interrupted cooperatively
-(≤ 0.25 s, heartbeat at most 1 s as a fallback). A late result is discarded by
+`CANCELLED` transition commits. Cancellation is detected at the next sweep
+(0.25 s nominal interval, with the heartbeat as a fallback); local cleanup
+can take additional time. A late result is discarded by
 the status/epoch check. Steps before `publish` have no external side effects,
 so nothing needs compensation; `publish` is the commit point and cannot be
 cancelled once claimed, so no publication ever needs to be retracted.
