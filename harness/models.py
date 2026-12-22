@@ -91,7 +91,7 @@ class StepResult:
     output: dict[str, Any]                       # persisted in step_results
     next: Goto | WaitApproval | Succeed | Fail
     context_patch: dict[str, Any] = field(default_factory=dict)  # merged into job context
-    tokens: int = 0
+    tokens: int = 0  # additional unlogged usage (normally zero; provider calls are recorded separately)
 
 
 @dataclass

@@ -36,6 +36,13 @@ discard results of superseded attempts, bounded attempts per step (lost
 attempts count, so a step that always crashes its worker cannot loop
 forever), and step / token budgets per job. LLM calls that are repeated cost
 tokens; we measure that cost (Part 1) and do not claim exactly-once for it.
+The current implementation records confirmed token usage independently of
+step commits, including replies that lead to retries. Budget checks also
+cover approval requests and resumption. Prompt token estimates constrain
+requested output lengths but can differ from provider tokenization; unknown
+usage from lost responses cannot be recovered. The original measurements
+remain unchanged; the strengthened budget rules are covered by regression
+tests.
 
 **How do you resolve races between cancellation, deadline expiry, and
 completion?**

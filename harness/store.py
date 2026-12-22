@@ -26,6 +26,7 @@ RUNNABLE = (
     "AND (deadline_at > :now OR in_commit_phase = 1)"
 )
 FIRST_STEP = "retrieve"
+LLM_STEPS = frozenset({"extract", "draft", "decide", "revise"})
 
 
 def _j(x) -> str:
@@ -175,6 +176,17 @@ def _insert_job(conn, cfg: Config, req: dict, rh: str, t: float) -> sqlite3.Row:
 # scheduling: claim the next step
 # --------------------------------------------------------------------------
 
+def _budget_reason(job, step: str | None, *, seq: int | None = None,
+                   tokens: int | None = None) -> str | None:
+    seq = job["step_seq"] if seq is None else seq
+    tokens = job["tokens_used"] if tokens is None else tokens
+    if seq >= job["max_steps"]:
+        return f"step budget exhausted: {seq}/{job['max_steps']} steps used"
+    if tokens > job["token_budget"] or (step in LLM_STEPS and tokens == job["token_budget"]):
+        return f"token budget exhausted: {tokens}/{job['token_budget']} tokens used"
+    return None
+
+
 def _cost_estimate(conn, job_class: str, step: str) -> float:
     r = conn.execute("SELECT ewma_s FROM step_cost WHERE job_class=? AND step_name=?",
                      (job_class, step)).fetchone()
@@ -225,6 +237,14 @@ def claim_next(conn, cfg: Config, worker_id: str, max_attempts_for: Callable[[st
                     "WHERE job_id=? AND lease_epoch=? AND outcome IS NULL", (t, job["job_id"], job["lease_epoch"]))
                 log.info(L, "lease expired, reclaiming", job_id=job["job_id"], step=step_key,
                          previous_owner=job["lease_owner"])
+            # Check again at claim time, including recovery after a call
+            # returned but the step result was never committed. An already
+            # started publication must still be reconciled via its idempotency key.
+            budget_error = _budget_reason(job, step) if not job["in_commit_phase"] else None
+            if budget_error:
+                conn.execute("UPDATE jobs SET lease_owner=NULL, lease_until=NULL WHERE job_id=?", (job["job_id"],))
+                _terminal(conn, job, m.FAILED, t, budget_error, actor=worker_id)
+                continue
             attempt = job["step_attempt"] + 1
             max_attempts = max_attempts_for(step)
             if attempt > max_attempts:
@@ -296,6 +316,24 @@ def _end_attempt(conn, claim: m.Claim, outcome: str, t: float, error: str | None
                  (outcome, t, error, claim.attempt_row))
 
 
+def record_call_end(conn, call_id: int, outcome: str, tin: int = 0,
+                    tout: int = 0, cost: float = 0.0) -> None:
+    """Record confirmed call usage exactly once, independently of step commit."""
+    with tx(conn):
+        call = conn.execute("SELECT job_id, kind FROM calls WHERE id=? AND outcome IS NULL",
+                            (call_id,)).fetchone()
+        if call is None:
+            return
+        conn.execute("UPDATE calls SET ended_at=?, outcome=?, input_tokens=?, output_tokens=?, cost_usd=? "
+                     "WHERE id=?", (now(), outcome, tin, tout, cost, call_id))
+        if outcome == "ok":
+            if call["kind"] == "llm":
+                conn.execute("UPDATE jobs SET llm_calls=llm_calls+1, tokens_used=tokens_used+? WHERE job_id=?",
+                             (tin + tout, call["job_id"]))
+            else:
+                conn.execute("UPDATE jobs SET tool_calls=tool_calls+1 WHERE job_id=?", (call["job_id"],))
+
+
 def complete_step(conn, cfg: Config, claim: m.Claim, result: m.StepResult) -> str:
     """Persist a step result and schedule what comes next, atomically.
     Returns 'committed' or 'discarded: <why>'."""
@@ -320,11 +358,13 @@ def complete_step(conn, cfg: Config, claim: m.Claim, result: m.StepResult) -> st
         seq = job["step_seq"] + 1
         tokens = job["tokens_used"] + result.tokens
         nxt = result.next
-        if isinstance(nxt, m.Goto):
-            if seq >= job["max_steps"]:
-                nxt = m.Fail(f"step budget exhausted: {seq}/{job['max_steps']} steps used")
-            elif tokens > job["token_budget"]:
-                nxt = m.Fail(f"token budget exhausted: {tokens}/{job['token_budget']} tokens used")
+        if isinstance(nxt, (m.Goto, m.WaitApproval)):
+            next_step = nxt.step if isinstance(nxt, m.Goto) else None
+            budget_error = _budget_reason(job, next_step, seq=seq, tokens=tokens)
+            if budget_error:
+                nxt = m.Fail(budget_error)
+        elif tokens > job["token_budget"] and not job["in_commit_phase"]:
+            nxt = m.Fail(f"token budget exhausted: {tokens}/{job['token_budget']} tokens used")
         conn.execute(
             "UPDATE jobs SET context_json=?, step_seq=?, step_attempt=0, tokens_used=?, updated_at=?, "
             "lease_owner=NULL, lease_until=NULL WHERE job_id=?",
@@ -363,6 +403,13 @@ def fail_step(conn, cfg: Config, claim: m.Claim, error: str, transient: bool,
             _release(conn, claim, job)
             return f"discarded: {why}"
         _end_attempt(conn, claim, kind, t, error)
+        # A response may have been billed before parsing or another part of
+        # the step failed; such usage must constrain the retry as well.
+        budget_error = _budget_reason(job, claim.step_name) if not job["in_commit_phase"] else None
+        if budget_error:
+            conn.execute("UPDATE jobs SET lease_owner=NULL, lease_until=NULL WHERE job_id=?", (job["job_id"],))
+            _terminal(conn, job, m.FAILED, t, budget_error, actor=claim.worker_id)
+            return "failed"
         if transient and claim.attempt < max_attempts:
             ready = t + backoff_s
             conn.execute("UPDATE jobs SET lease_owner=NULL, lease_until=NULL, ready_at=?, enqueued_at=?, updated_at=? "
@@ -483,6 +530,10 @@ def _apply_event(conn, job, etype, payload, event_id, t):
         conn.execute("UPDATE approvals SET status=?, resolved_at=?, comment=?, event_id=? WHERE approval_id=?",
                      ("granted" if granted else "rejected", t, payload.get("comment"), event_id, approval_id))
         nxt = "publish" if granted else "revise"
+        budget_error = _budget_reason(job, nxt)
+        if budget_error:
+            _terminal(conn, job, m.FAILED, t, budget_error, event_id, actor="api")
+            return "applied", f"WAITING_EVENT -> FAILED ({budget_error})", t
         ctx = json.loads(job["context_json"])
         if not granted:
             ctx["feedback"] = payload.get("comment") or "Please improve the draft."

@@ -20,10 +20,10 @@ import re
 
 import httpx
 
-from . import log
+from . import log, store
 from .config import Config, RetryPolicy
 from .db import now, tx
-from .llm import parse_json_object, sim_latency
+from .llm import bounded_output_tokens, parse_json_object, sim_latency
 from .models import (Claim, Fail, Goto, PermanentError, StepResult, Succeed,
                      TransientError, WaitApproval)
 
@@ -56,7 +56,6 @@ class StepContext:
         self.ctx = claim.context
         self.faults = (self.req.get("faults") or {}) if self.cfg.allow_faults else {}
         self.sim = self.req.get("sim") or {}
-        self.tokens = 0
         self._injected = False
 
     # ---- fault injection (tests / experiments only) ----
@@ -94,12 +93,7 @@ class StepContext:
                  self.claim.worker_id, now())).lastrowid
 
     def _call_end(self, cid: int, outcome: str, tin: int = 0, tout: int = 0, cost: float = 0.0) -> None:
-        with tx(self.conn):
-            self.conn.execute("UPDATE calls SET ended_at=?, outcome=?, input_tokens=?, output_tokens=?, cost_usd=? "
-                              "WHERE id=?", (now(), outcome, tin, tout, cost, cid))
-            if outcome == "ok":
-                col = "llm_calls" if self.conn.execute("SELECT kind FROM calls WHERE id=?", (cid,)).fetchone()[0] == "llm" else "tool_calls"
-                self.conn.execute(f"UPDATE jobs SET {col}={col}+1 WHERE job_id=?", (self.claim.job_id,))
+        store.record_call_end(self.conn, cid, outcome, tin, tout, cost)
 
     def _latency(self, kind: str) -> float:
         override = (self.sim.get("latency") or {}).get(self.claim.step_name)
@@ -109,6 +103,10 @@ class StepContext:
 
     async def llm(self, name: str, system: str, prompt: str, sim_output: str, max_tokens: int = 2000):
         llm = self.w.llm
+        job = self.conn.execute("SELECT token_budget, tokens_used FROM jobs WHERE job_id=?",
+                                (self.claim.job_id,)).fetchone()
+        max_tokens = bounded_output_tokens(system, prompt, max_tokens,
+                                           job["token_budget"] - job["tokens_used"])
         cid = self._call_start("llm", name, llm.provider)
         log.info(L, "llm call started", call=name, provider=llm.provider)
         try:
@@ -120,7 +118,8 @@ class StepContext:
             self._call_end(cid, "error" if isinstance(e, Exception) else "aborted")
             raise
         self._call_end(cid, "ok", resp.input_tokens, resp.output_tokens, resp.cost_usd)
-        self.tokens += resp.input_tokens + resp.output_tokens
+        if resp.refusal:
+            raise PermanentError(resp.refusal)
         return resp
 
     async def tool(self, name: str, fn, *args):
@@ -223,7 +222,7 @@ async def step_extract(c: StepContext) -> StepResult:
     resp = await c.llm("extract", EXTRACT_SYSTEM, f"Topic: {c.req.get('topic')}\n\n{corpus}", sim, max_tokens=2000)
     facts = (c.ctx.get("facts", "") + "\n" + resp.text).strip()
     return StepResult(output={"facts_chars": len(resp.text), "docs": [d["doc_id"] for d in new]},
-                      next=Goto("draft"), tokens=c.tokens,
+                      next=Goto("draft"),
                       context_patch={"facts": facts, "extracted_ids": sorted(done | {d["doc_id"] for d in new})})
 
 
@@ -241,7 +240,7 @@ async def step_draft(c: StepContext) -> StepResult:
     sim = f"# Report: {topic}\n\n## Key findings\n{c.ctx.get('facts', '')}\n\n## Actions\n- Follow up on open items."
     resp = await c.llm("draft", DRAFT_SYSTEM, prompt, sim, max_tokens=3000)
     return StepResult(output={"draft_hash": _hash(resp.text), "chars": len(resp.text)}, next=Goto("decide"),
-                      tokens=c.tokens, context_patch={"draft": resp.text, "draft_hash": _hash(resp.text)})
+                      context_patch={"draft": resp.text, "draft_hash": _hash(resp.text)})
 
 
 DECIDE_SYSTEM = """You control a report-writing agent. Choose its next action.
@@ -281,10 +280,10 @@ async def step_decide(c: StepContext) -> StepResult:
         log.info(L, "decision overridden by guardrail", model_choice=chosen, action=action, why=override)
     if action == "call_tool":
         q = choice.get("query") or c.req.get("topic", "")
-        return StepResult(out, Goto("retrieve"), {"next_query": q}, tokens=c.tokens)
+        return StepResult(out, Goto("retrieve"), {"next_query": q})
     if action == "request_approval":
-        return StepResult(out, WaitApproval(c.ctx.get("draft_hash", "")), tokens=c.tokens)
-    return StepResult(out, Goto("publish"), tokens=c.tokens)
+        return StepResult(out, WaitApproval(c.ctx.get("draft_hash", "")))
+    return StepResult(out, Goto("publish"))
 
 
 REVISE_SYSTEM = "You revise internal reports according to reviewer feedback. Return the full revised report in Markdown."
@@ -300,7 +299,7 @@ async def step_revise(c: StepContext) -> StepResult:
     resp = await c.llm("revise", REVISE_SYSTEM, prompt, sim, max_tokens=3000)
     return StepResult({"draft_hash": _hash(resp.text), "feedback": fb}, Goto("decide"),
                       {"draft": resp.text, "draft_hash": _hash(resp.text), "revisions": revisions + 1,
-                       "feedback": None}, tokens=c.tokens)
+                       "feedback": None})
 
 
 async def step_publish(c: StepContext) -> StepResult:

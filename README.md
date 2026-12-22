@@ -119,6 +119,22 @@ request approval, complete). The harness bounds it: at most 2 retrieval rounds,
 (default 40 000) per job; if the policy requires approval, a `complete` choice
 is overridden to `request_approval`. Overrides are recorded in the step output.
 
+The step budget includes the final publication step and is checked before
+claiming work, scheduling a continuation, and resuming after approval. An
+approval request cannot consume the last available step. The token budget
+covers confirmed input and output tokens across all attempts, not only
+committed step results. Each provider response updates `calls` and
+`jobs.tokens_used` atomically; discarding or retrying a step does not refund
+those tokens. Before an LLM call, the harness estimates prompt tokens and
+limits output to the remaining budget. If the prompt cannot fit, no call is
+made. When the reported usage exhausts the budget, no additional LLM step is
+scheduled; a publication requiring no further LLM tokens may still complete
+at the exact token limit. A real provider's tokenization may differ from the
+estimate, and lost responses may have unknown usage. Therefore this is a
+limit on confirmed usage and estimated requests, not a strict guarantee on
+the provider's bill. The finite step and retry limits also bound additional
+calls after a failure.
+
 ## 3. State model
 
 Job status (`jobs.status`):
@@ -128,7 +144,7 @@ Job status (`jobs.status`):
 | (new) | admit | | | | | | |
 | QUEUED | | first step claimed | | | crash loop | cancel | deadline |
 | RUNNING | | | approval requested | publish committed | permanent error / retries or budget exhausted | cancel | deadline |
-| WAITING_EVENT | | approval granted / rejected | | | | cancel | deadline |
+| WAITING_EVENT | | approval granted / rejected | | | budget exhausted | cancel | deadline |
 
 `SUCCEEDED`, `FAILED`, `CANCELLED`, `TIMED_OUT` are terminal: no transition
 leaves them (enforced in `store._transition` and verified from the audit log).
@@ -141,7 +157,7 @@ Persisted between steps (in one transaction per step):
 * `step_results(job_id, step_key, output)` - the result of each step instance,
   keyed `NNN-name` (e.g. `003-draft`); a committed step is never executed again;
 * `jobs.context_json` - the agent's working memory (documents, facts, draft,
-  feedback), `next_step`, `step_seq`, token usage;
+  feedback), `next_step`, `step_seq`, confirmed token usage across attempts;
 * `attempts` - every execution attempt with worker, lease epoch, queue wait,
   outcome (`ok`, `transient`, `permanent`, `lost`, `aborted`, `discarded`,
   `released`) and error;
@@ -434,11 +450,16 @@ pytest -q
   rejection, terminal-state finality, deadlines in the queue / while waiting /
   at commit, lease expiry with fencing, bounded crash loops, transient retries
   and permanent errors, same-name restart recovery, global and per-tenant
-  concurrency limits, waiting jobs holding no slot, fair vs FIFO order, aging.
+  concurrency limits, admission reservations during approvals, waiting jobs
+  holding no slot, fair vs FIFO order, aging, and step and token budget
+  enforcement across approval, retry, and recovery.
+* [tests/test_llm.py](tests/test_llm.py): preflight token budget checks and
+  simulator output limits.
 * [tests/test_integration.py](tests/test_integration.py) (real processes):
   crash between steps, crash during an LLM call, lost acknowledgment, crash
-  after publishing, exhausted retries, restart while waiting, cancelling a
-  running step.
+  after publishing, confirmed token accounting after a crash before step
+  commit, preflight rejection of an insufficient token budget, exhausted
+  retries, restart while waiting, cancelling a running step.
 
 ## 14. Logs
 

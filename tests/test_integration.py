@@ -75,6 +75,26 @@ def test_crash_after_publication_before_commit(stack):
     assert st["logical_publications"] == 1 and st["publish_requests"] == 2
 
 
+def test_confirmed_tokens_count_after_crash_before_step_commit(stack):
+    j = stack.create("budget-recovery", tenant_id="a",
+                     faults={"crash": [{"step": "draft", "point": "before_commit"}]})
+    assert stack.wait_exit("w1", 30) == 137
+    stack.start_worker("w1")
+    done = stack.wait_status(j["job_id"], "SUCCEEDED", 30)
+    llm_calls = [c for c in done["calls"] if c["kind"] == "llm" and c["outcome"] == "ok"]
+    assert len([c for c in llm_calls if c["name"] == "draft"]) == 2
+    assert done["tokens_used"] == sum(c["input_tokens"] + c["output_tokens"] for c in llm_calls)
+
+
+def test_tiny_token_budget_prevents_llm_request(stack):
+    j = stack.create("tiny-budget", tenant_id="a", token_budget=1)
+    done = stack.wait_status(j["job_id"], "FAILED", 30)
+    assert "token budget exhausted" in done["terminal_reason"]
+    assert done["tokens_used"] == 0
+    assert not [c for c in done["calls"] if c["kind"] == "llm"]
+    assert not stack.pub.get("/publications", params={"job_id": j["job_id"]}).json()
+
+
 def test_repeated_transient_errors_end_in_failed_with_reason(stack):
     j = stack.create("k", tenant_id="a", faults={"transient": {"draft": 99}})
     done = stack.wait_status(j["job_id"], ["FAILED", "SUCCEEDED"], 30)

@@ -126,6 +126,95 @@ def test_waiting_jobs_count_towards_admission_limit(conn, cfg, limit):
 
 # ---------------------------------------------------------------- events
 
+@pytest.mark.parametrize("max_steps,token_budget,reason", [
+    (4, 100, "step budget exhausted"),
+    (12, 10, "token budget exhausted"),
+])
+def test_approval_request_cannot_bypass_job_budget(conn, cfg, max_steps, token_budget, reason):
+    job, _ = mk(conn, cfg, "budget", require_approval=True,
+                max_steps=max_steps, token_budget=token_budget)
+    for nxt, tokens in [(m.Goto("extract"), 0), (m.Goto("draft"), 3),
+                        (m.Goto("decide"), 4), (m.WaitApproval("h1"), 4)]:
+        claim = store.claim_next(conn, cfg, "w/1", MAXA)
+        assert claim is not None
+        assert store.complete_step(conn, cfg, claim, m.StepResult({}, nxt, tokens=tokens)) == "committed"
+    done = store.get_job(conn, job["job_id"])
+    assert done["status"] == m.FAILED
+    assert reason in done["terminal_reason"]
+    assert not done["approvals"]
+    assert store.claim_next(conn, cfg, "w/1", MAXA) is None
+
+
+@pytest.mark.parametrize("event_type", [m.EV_APPROVAL_GRANTED, m.EV_APPROVAL_REJECTED])
+def test_exact_token_budget_allows_publish_but_not_revision(conn, cfg, event_type):
+    job, _ = mk(conn, cfg, "exact", require_approval=True, max_steps=5, token_budget=10)
+    for nxt, tokens in [(m.Goto("extract"), 0), (m.Goto("draft"), 3),
+                        (m.Goto("decide"), 4), (m.WaitApproval("h1"), 3)]:
+        claim = store.claim_next(conn, cfg, "w/1", MAXA)
+        assert store.complete_step(conn, cfg, claim, m.StepResult({}, nxt, tokens=tokens)) == "committed"
+    waiting = store.get_job(conn, job["job_id"])
+    assert waiting["status"] == m.WAITING_EVENT and waiting["tokens_used"] == 10
+    reply = store.submit_event(conn, cfg, {"event_id": "review", "job_id": job["job_id"],
+                                         "type": event_type, "payload": {"approval_id": waiting["waiting_approval_id"]}})
+    assert reply["outcome"] == "applied"
+    if event_type == m.EV_APPROVAL_GRANTED:
+        claim = store.claim_next(conn, cfg, "w/1", MAXA)
+        assert claim.step_name == "publish"
+        store.complete_step(conn, cfg, claim, result(m.Succeed()))
+        done = store.get_job(conn, job["job_id"])
+        assert (done["status"], done["step_seq"], done["tokens_used"]) == (m.SUCCEEDED, 5, 10)
+    else:
+        done = store.get_job(conn, job["job_id"])
+        assert done["status"] == m.FAILED
+        assert "token budget exhausted" in done["terminal_reason"]
+        assert store.claim_next(conn, cfg, "w/1", MAXA) is None
+
+
+def record_llm_response(conn, claim, tin, tout):
+    with db.tx(conn):
+        cid = conn.execute(
+            "INSERT INTO calls (job_id, step_key, attempt, kind, name, provider, worker_id, started_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (claim.job_id, claim.step_key, claim.attempt, "llm", claim.step_name, "sim", claim.worker_id, db.now())
+        ).lastrowid
+    store.record_call_end(conn, cid, "ok", tin, tout)
+    return cid
+
+
+def test_confirmed_usage_survives_retry_and_is_not_double_counted(conn, cfg):
+    job, _ = mk(conn, cfg, "retry", token_budget=20)
+    store.complete_step(conn, cfg, store.claim_next(conn, cfg, "w/1", MAXA), result(m.Goto("extract")))
+    claim = store.claim_next(conn, cfg, "w/1", MAXA)
+    cid = record_llm_response(conn, claim, 4, 3)
+    store.record_call_end(conn, cid, "ok", 4, 3)  # repeated accounting is idempotent
+    assert store.fail_step(conn, cfg, claim, "malformed model output", True, 3, 0).startswith("retry")
+    retry = store.claim_next(conn, cfg, "w/1", MAXA)
+    assert retry.attempt == 2
+    record_llm_response(conn, retry, 5, 3)
+    store.complete_step(conn, cfg, retry, result(m.Goto("draft")))
+    current = store.get_job(conn, job["job_id"])
+    assert current["tokens_used"] == 15 and current["llm_calls"] == 2
+
+
+@pytest.mark.parametrize("recover", [False, True])
+def test_exhausted_call_budget_blocks_retry_and_recovery(conn, cfg, recover):
+    job, _ = mk(conn, cfg, "exhausted", token_budget=10)
+    store.complete_step(conn, cfg, store.claim_next(conn, cfg, "w/1", MAXA), result(m.Goto("extract")))
+    claim = store.claim_next(conn, cfg, "w/1", MAXA)
+    record_llm_response(conn, claim, 8, 2)
+    if recover:
+        # A worker dies after the provider response was durably recorded.
+        assert store.register_worker(conn, "w/2", "w", 2) == 1
+    else:
+        # The response was received but validation failed, so it was not committed.
+        assert store.fail_step(conn, cfg, claim, "malformed output", True, 3, 0) == "failed"
+    assert store.claim_next(conn, cfg, "w/2", MAXA) is None
+    done = store.get_job(conn, job["job_id"])
+    assert done["status"] == m.FAILED and done["tokens_used"] == 10
+    assert "token budget exhausted" in done["terminal_reason"]
+    assert len(done["attempts"]) == 2
+
+
 def test_approval_dedup_and_correlation(conn, cfg):
     job, _ = mk(conn, cfg, "k", require_approval=True)
     aid = drive_to_waiting(conn, cfg, job["job_id"])

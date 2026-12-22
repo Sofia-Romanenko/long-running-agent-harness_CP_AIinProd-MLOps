@@ -35,6 +35,7 @@ class LLMResponse:
     model: str
     provider: str
     cost_usd: float = 0.0
+    refusal: str | None = None
 
 
 def seeded_rng(*parts) -> random.Random:
@@ -48,6 +49,18 @@ def sim_latency(job_class: str, kind: str, time_scale: float, *seed_parts, overr
     return base * jitter * time_scale
 
 
+def estimate_input_tokens(system: str, prompt: str) -> int:
+    # Exact for the simulator; only an approximation for a real provider.
+    return max(1, (len(system) + len(prompt)) // 4)
+
+
+def bounded_output_tokens(system: str, prompt: str, requested: int, remaining: int) -> int:
+    available = remaining - estimate_input_tokens(system, prompt)
+    if available < 1:
+        raise PermanentError(f"token budget exhausted: estimated prompt does not fit in {remaining} remaining tokens")
+    return min(requested, available)
+
+
 class SimLLM:
     provider = "sim"
     model = "sim-llm"
@@ -59,7 +72,8 @@ class SimLLM:
         if mid_call:
             mid_call()
         await asyncio.sleep(latency_s / 2)
-        return LLMResponse(text=sim_output, input_tokens=max(1, (len(system) + len(prompt)) // 4),
+        sim_output = sim_output[:max_tokens * 4]
+        return LLMResponse(text=sim_output, input_tokens=estimate_input_tokens(system, prompt),
                            output_tokens=max(1, len(sim_output) // 4), model=self.model, provider=self.provider)
 
 
@@ -104,14 +118,14 @@ class AnthropicLLM:
             raise PermanentError(f"anthropic {type(e).__name__}: {e}") from e
         except TypeError as e:  # raised by the SDK when no credentials can be resolved
             raise PermanentError(f"anthropic client not configured: {e}") from e
-        if resp.stop_reason == "refusal":
-            raise PermanentError(f"model refused: {getattr(resp, 'stop_details', None)}")
+        refusal = (f"model refused: {getattr(resp, 'stop_details', None)}"
+                   if resp.stop_reason == "refusal" else None)
         text = "".join(b.text for b in resp.content if b.type == "text")
         u = resp.usage
         pin, pout = PRICES.get(resp.model, PRICES.get(self.model, (0.0, 0.0)))
         cost = (u.input_tokens * pin + u.output_tokens * pout) / 1e6
         return LLMResponse(text=text, input_tokens=u.input_tokens, output_tokens=u.output_tokens,
-                           model=resp.model, provider=self.provider, cost_usd=cost)
+                           model=resp.model, provider=self.provider, cost_usd=cost, refusal=refusal)
 
 
 def parse_json_object(text: str) -> dict:

@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     context_json      TEXT NOT NULL DEFAULT '{}',
     max_steps         INTEGER NOT NULL,
     token_budget      INTEGER NOT NULL,
-    tokens_used       INTEGER NOT NULL DEFAULT 0,
+    tokens_used       INTEGER NOT NULL DEFAULT 0,  -- confirmed LLM usage across attempts
     llm_calls         INTEGER NOT NULL DEFAULT 0,
     tool_calls        INTEGER NOT NULL DEFAULT 0,
     terminal_reason   TEXT,
