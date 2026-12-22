@@ -1,0 +1,389 @@
+{
+ "environment": {
+  "os": "macOS-26.4.1-x86_64-i386-64bit-Mach-O",
+  "machine": "x86_64",
+  "cpu_count": 16,
+  "python": "3.13.9",
+  "sqlite": "3.50.4",
+  "revision": "0c769f4fbc9703cefd22de7113425ab9b944e6d1",
+  "started_utc": "2026-12-22T22:15:44.527673+00:00",
+  "packages": {
+   "httpx2": "2.18.1",
+   "pip": "25.2",
+   "kiwisolver": "1.5.1",
+   "starlette": "1.10.0",
+   "numpy": "2.5.5",
+   "colorama": "0.4.6",
+   "Pygments": "2.21.0",
+   "httpx": "0.29.0",
+   "opentelemetry-api": "1.46.1",
+   "pydantic_core": "2.50.5",
+   "annotated-doc": "0.0.7",
+   "httpcore2": "2.18.1",
+   "pydantic": "2.14.4",
+   "fonttools": "4.69.1",
+   "anthropic": "2.18.0",
+   "fastapi": "0.166.0",
+   "click": "8.5.1",
+   "docstring_parser": "0.18.0",
+   "iniconfig": "2.3.1",
+   "httpcore": "1.0.9",
+   "packaging": "26.4",
+   "pillow": "13.0.0",
+   "contourpy": "1.4.0",
+   "pluggy": "1.7.0",
+   "typing-inspection": "0.4.5",
+   "h11": "0.16.0",
+   "sniffio": "1.3.1",
+   "matplotlib": "3.11.2",
+   "truststore": "0.10.5",
+   "certifi": "2026.11.20",
+   "pytest": "9.2.0",
+   "cycler": "0.12.1",
+   "annotated-types": "0.8.0",
+   "idna": "3.21",
+   "tzdata": "2026.6",
+   "uvicorn": "0.56.0",
+   "anyio": "4.16.0",
+   "typing_extensions": "4.16.0",
+   "jiter": "0.19.0",
+   "python-dateutil": "4.0.0",
+   "pyparsing": "3.3.3"
+  }
+ },
+ "env": {
+  "HARNESS_LEASE_TTL_S": 10,
+  "HARNESS_HEARTBEAT_S": 1.0,
+  "HARNESS_POLL_S": 0.05,
+  "HARNESS_SWEEP_S": 0.25,
+  "HARNESS_MAX_ACTIVE_STEPS": 4,
+  "HARNESS_MAX_ACTIVE_PER_TENANT": 3,
+  "HARNESS_MAX_QUEUED_JOBS": 200,
+  "HARNESS_MAX_QUEUED_PER_TENANT": 100,
+  "HARNESS_POLICY": "fair",
+  "HARNESS_AGING_S": 10.0,
+  "HARNESS_DEFAULT_DEADLINE_S": 600.0,
+  "HARNESS_DEFAULT_PRIORITY": 0,
+  "HARNESS_DEFAULT_MAX_STEPS": 12,
+  "HARNESS_DEFAULT_TOKEN_BUDGET": 40000,
+  "HARNESS_LLM": "anthropic",
+  "HARNESS_LLM_MODEL": "claude-opus-5-5",
+  "HARNESS_TIME_SCALE": 1.0,
+  "HARNESS_PUBLISH_TIMEOUT_S": 2.0,
+  "HARNESS_ALLOW_FAULTS": 1,
+  "HARNESS_TENANT_WEIGHTS": "",
+  "HARNESS_RETRY_MAX_ATTEMPTS": 4,
+  "HARNESS_RETRY_INITIAL_BACKOFF_S": 0.5,
+  "HARNESS_RETRY_MULTIPLIER": 2.0,
+  "HARNESS_RETRY_MAX_BACKOFF_S": 8.0,
+  "HARNESS_RETRY_TIMEOUT_S": 180,
+  "HARNESS_LOG_LEVEL": "INFO",
+  "PUBSVC_DROP_ACK_DELAY_S": 5
+ },
+ "model": "claude-opus-5-5",
+ "started": "2026-12-23 01:15:48",
+ "runs": {
+  "normal": {
+   "job_id": "job_b1443aa1b6004feb",
+   "status": "SUCCEEDED",
+   "terminal_reason": "completed after 11 steps",
+   "completion_s": 49.08,
+   "steps": [
+    "001-retrieve",
+    "002-extract",
+    "003-draft",
+    "004-decide",
+    "005-retrieve",
+    "006-extract",
+    "007-draft",
+    "008-decide",
+    "009-revise",
+    "010-decide",
+    "011-publish"
+   ],
+   "decisions": [
+    {
+     "action": "call_tool",
+     "model_choice": "call_tool",
+     "override": null,
+     "reason": "The draft says the July 18 SEV-1 root cause and documents 02 and 05 are missing, and one retrieval round remains to fill these gaps before the draft goes to the required human approval."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Retrieval rounds are exhausted and policy requires human approval, so the draft must be reviewed before publication, including its unresolved note about whether documents 02 and 05 and the July 18 root cause were actually available."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Retrieval rounds are used up, the draft is complete, and policy requires human approval before publication."
+    }
+   ],
+   "llm_calls": 8,
+   "llm_calls_not_committed": 0,
+   "input_tokens": 8980,
+   "output_tokens": 5403,
+   "cost_usd": 0.14398,
+   "calls": [
+    {
+     "step_key": "002-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 821,
+     "output_tokens": 822,
+     "cost_usd": 0.019724,
+     "duration_s": 6.97
+    },
+    {
+     "step_key": "003-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 869,
+     "output_tokens": 941,
+     "cost_usd": 0.022296,
+     "duration_s": 7.25
+    },
+    {
+     "step_key": "004-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1146,
+     "output_tokens": 121,
+     "cost_usd": 0.007004,
+     "duration_s": 1.73
+    },
+    {
+     "step_key": "006-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 438,
+     "output_tokens": 398,
+     "cost_usd": 0.009712,
+     "duration_s": 3.32
+    },
+    {
+     "step_key": "007-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 1266,
+     "output_tokens": 1149,
+     "cost_usd": 0.028044,
+     "duration_s": 9.86
+    },
+    {
+     "step_key": "008-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1218,
+     "output_tokens": 87,
+     "cost_usd": 0.006612,
+     "duration_s": 1.6
+    },
+    {
+     "step_key": "009-revise",
+     "attempt": 1,
+     "name": "revise",
+     "outcome": "ok",
+     "input_tokens": 2267,
+     "output_tokens": 1836,
+     "cost_usd": 0.045788,
+     "duration_s": 14.22
+    },
+    {
+     "step_key": "010-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 955,
+     "output_tokens": 49,
+     "cost_usd": 0.0048,
+     "duration_s": 1.03
+    }
+   ],
+   "attempts": [
+    "001-retrieve#1:ok",
+    "002-extract#1:ok",
+    "003-draft#1:ok",
+    "004-decide#1:ok",
+    "005-retrieve#1:ok",
+    "006-extract#1:ok",
+    "007-draft#1:ok",
+    "008-decide#1:ok",
+    "009-revise#1:ok",
+    "010-decide#1:ok",
+    "011-publish#1:ok"
+   ],
+   "publication_id": "pub_87b33a9d23e0"
+  },
+  "crash_during_draft": {
+   "job_id": "job_a9ddff56daa8489c",
+   "status": "SUCCEEDED",
+   "terminal_reason": "completed after 11 steps",
+   "completion_s": 47.75,
+   "steps": [
+    "001-retrieve",
+    "002-extract",
+    "003-draft",
+    "004-decide",
+    "005-retrieve",
+    "006-extract",
+    "007-draft",
+    "008-decide",
+    "009-revise",
+    "010-decide",
+    "011-publish"
+   ],
+   "decisions": [
+    {
+     "action": "call_tool",
+     "model_choice": "call_tool",
+     "override": null,
+     "reason": "The root cause of the largest Q3 SEV-1 is missing and source documents 02 and 05 were not provided, so the remaining retrieval round should fill this gap before the draft goes for the required human approval."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Retrieval rounds are exhausted and policy requires human approval, so a reviewer should check the draft before publication, including the unclear note about documents 02 and 05, the garbled summary sentence 'Feedback links that drop in part to the July dispatch outage', and the actions that lack owners and dates."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Both retrieval rounds are used, the draft is complete and internally consistent, and policy requires human approval before it can be published."
+    }
+   ],
+   "llm_calls": 9,
+   "llm_calls_not_committed": 1,
+   "input_tokens": 8830,
+   "output_tokens": 5000,
+   "cost_usd": 0.13532,
+   "calls": [
+    {
+     "step_key": "002-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 821,
+     "output_tokens": 763,
+     "cost_usd": 0.018544,
+     "duration_s": 6.0
+    },
+    {
+     "step_key": "003-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": null,
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "cost_usd": 0.0,
+     "duration_s": 0.0
+    },
+    {
+     "step_key": "003-draft",
+     "attempt": 2,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 857,
+     "output_tokens": 874,
+     "cost_usd": 0.020908,
+     "duration_s": 7.18
+    },
+    {
+     "step_key": "004-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1079,
+     "output_tokens": 186,
+     "cost_usd": 0.008036,
+     "duration_s": 2.88
+    },
+    {
+     "step_key": "006-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 438,
+     "output_tokens": 426,
+     "cost_usd": 0.010272,
+     "duration_s": 3.77
+    },
+    {
+     "step_key": "007-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 1282,
+     "output_tokens": 1108,
+     "cost_usd": 0.027288,
+     "duration_s": 8.95
+    },
+    {
+     "step_key": "008-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1231,
+     "output_tokens": 115,
+     "cost_usd": 0.007224,
+     "duration_s": 1.59
+    },
+    {
+     "step_key": "009-revise",
+     "attempt": 1,
+     "name": "revise",
+     "outcome": "ok",
+     "input_tokens": 2296,
+     "output_tokens": 1471,
+     "cost_usd": 0.038604,
+     "duration_s": 11.89
+    },
+    {
+     "step_key": "010-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 826,
+     "output_tokens": 57,
+     "cost_usd": 0.004444,
+     "duration_s": 1.19
+    }
+   ],
+   "attempts": [
+    "001-retrieve#1:ok",
+    "002-extract#1:ok",
+    "003-draft#1:lost",
+    "003-draft#2:ok",
+    "004-decide#1:ok",
+    "005-retrieve#1:ok",
+    "006-extract#1:ok",
+    "007-draft#1:ok",
+    "008-decide#1:ok",
+    "009-revise#1:ok",
+    "010-decide#1:ok",
+    "011-publish#1:ok"
+   ],
+   "publication_id": "pub_96f8223c9f9d"
+  }
+ },
+ "pubsvc": {
+  "logical_publications": 2,
+  "jobs_with_publications": 2,
+  "duplicate_logical_publications": 0,
+  "publish_requests": 2,
+  "requests_by_result": {
+   "created": 2
+  },
+  "notifications": 5,
+  "notification_deliveries": 5
+ }
+}

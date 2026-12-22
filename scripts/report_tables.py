@@ -8,12 +8,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness.procs import ROOT  # noqa: E402
 
-R = os.path.join(ROOT, "report", "results")
+R = os.path.join(ROOT, "report", "results", "reproduced")
 
 
 def fmt(x, nd=2):
@@ -26,13 +27,17 @@ def fmt(x, nd=2):
 
 def part1() -> str:
     d = json.load(open(os.path.join(R, "part1.json")))
-    out = ["| Scenario | n | final status | completion median (s) | completion minus outage (s) | outage: crash -> restarted worker ready (s) | ready -> job resumed: median / max (s) | repeated LLM / tool / publish calls per job | duplicate logical publications | extra LLM tokens per job (est.) | extra cost per job, Opus 5.5 prices (USD) |",
+    out = ["| Scenario | n | final status | completion median (s) | completion minus outage (s) | outage: crash -> restarted worker ready (s) | ready -> job resumed: median / max (ms) | repeated LLM / tool / publish calls per job | duplicate logical publications | extra LLM tokens per job (est.) | extra cost per job, Opus 5.5 prices (USD) |",
            "|---|---:|---|---:|---:|---:|---|---|---:|---:|---:|"]
     for s in d["summary"]:
+        resume_ms = [1000 * r["resume_after_ready_s"] for r in d["runs"]
+                     if r["scenario"] == s["scenario"] and "resume_after_ready_s" in r]
+        resume_median = statistics.median(resume_ms) if resume_ms else None
+        resume_max = max(resume_ms) if resume_ms else None
         out.append(
             f"| {s['scenario']} | {s['n']} | {', '.join(s['statuses'])} | {fmt(s['completion_s_median'])} | "
             f"{fmt(s['completion_minus_outage_s_median'])} | {fmt(s['outage_s_median'])} | "
-            f"{fmt(s['resume_after_ready_s_median'], 3)} / {fmt(s['resume_after_ready_s_max'], 3)} | "
+            f"{fmt(resume_median, 3)} / {fmt(resume_max, 3)} | "
             f"{fmt(s['repeated_llm_calls'], 1)} / {fmt(s['repeated_tool_calls'], 1)} / {fmt(s['repeated_publish_calls'], 1)} | "
             f"{s['duplicate_logical_publications']} | {fmt(s['extra_llm_tokens_est'], 0)} | {fmt(s['extra_cost_usd_est_opus55'], 5)} |")
     p = d["pubsvc_stats"]
@@ -80,9 +85,9 @@ def part2() -> str:
     o.append("")
     o.append("| Latency | n | p50 (ms) | p95 (ms) | max (ms) |")
     o.append("|---|---:|---:|---:|---:|")
-    rows = [("approval sent by client -> state transition committed", a["event_to_transition"]),
+    rows = [("approval sent by client -> recorded transition timestamp", a["event_to_transition"]),
             ("approval received -> next step (publish) started", a["event_to_next_step_started"]),
-            ("deadline -> TIMED_OUT committed (waiting job)", m["deadline_to_TIMED_OUT"]),
+            ("deadline -> recorded TIMED_OUT transition (waiting job)", m["deadline_to_TIMED_OUT"]),
             ("cancel sent -> running step aborted (processing stopped)", r["7_cancellation"]["running_step_cancel_to_processing_stopped"]),
             ("cancel sent -> CANCELLED (waiting job)", r["7_cancellation"]["waiting_cancel_to_CANCELLED"])]
     for name, x in rows:
@@ -107,7 +112,7 @@ def real() -> str | None:
         return None
     d = json.load(open(p))
     o = [f"Model `{d['model']}`, run {d['started']}.", "",
-         "| Run | status | completion (s) | steps | LLM calls (not committed) | input / output tokens | cost (USD) |",
+         "| Run | status | completion (s) | steps | LLM calls (not committed) | input / output tokens | estimated cost for recorded usage (USD) |",
          "|---|---|---:|---|---:|---|---:|"]
     for k, v in d["runs"].items():
         o.append(f"| {k} | {v['status']} | {v['completion_s']} | {len(v['steps'])} | {v['llm_calls']} ({v['llm_calls_not_committed']}) | "

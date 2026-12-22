@@ -19,20 +19,20 @@ def main():
 
     def sub(m):
         name = m.group(1)
-        if name == "part3_controlled_tables":
-            path = os.path.join(ROOT, "report", "results", "part3_controlled", "part3_tables.md")
+        published_tables = {
+            "part1_tables": "reproduced/part1_tables.md",
+            "part2_tables": "reproduced/part2_tables.md",
+            "real_llm_tables": "reproduced/real_llm_tables.md",
+            "part3_controlled_tables": "part3_controlled/part3_tables.md",
+        }
+        if name in published_tables:
+            path = os.path.join(ROOT, "report", "results", published_tables[name])
             with open(path, encoding="utf-8") as f:
                 return f.read().strip()
         for p in (os.path.join(ROOT, "report", "results", f"{name}.md"), os.path.join(ROOT, "report", f"{name}.md")):
             if os.path.exists(p):
                 return open(p, encoding="utf-8").read().strip()
-        if name == "real_llm_tables":
-            return ("**Status: not run yet.** This run needs Anthropic API credentials "
-                    "(`ant auth login` or `ANTHROPIC_API_KEY`). Run `python scripts/real_llm_demo.py`, "
-                    "then `python scripts/report_tables.py` and `python scripts/build_report.py` "
-                    "to fill in this section. No real-model numbers appear anywhere in this report "
-                    "until then; all other results come from the simulator.")
-        return f"_({name} not generated yet)_"
+        raise FileNotFoundError(f"Missing report section: {name}")
 
     out = src
     for _ in range(3):  # sections may contain placeholders themselves

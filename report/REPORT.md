@@ -2,25 +2,37 @@
 
 Design and setup are described in the [README](../README.md). This report
 holds the measurements, their interpretation and the stated limitations.
-All raw data is in [report/results](results); every table below is generated
+All raw data is in [report/results](results); measurement tables are generated
 from it (`scripts/report_tables.py`, `scripts/analyze_part3.py`,
 `scripts/build_report.py`).
 
 ## 0. Environment and method
 
-Parts 1, 2 and 4 retain the original Windows measurements described below.
-Part 3 reports the subsequent controlled macOS experiment with three policies
-and a separate environment manifest. The two environments are not pooled.
+All primary measurements in this report were performed on the same macOS
+machine with the locked dependencies. Parts 1, 2 and 4 were reproduced on
+revision `0c769f4`; Part 3 was measured on revision `2e02a6a`, after the
+correctness fixes and before the changes to the reproduction scripts.
+The original Windows results remain in `results/` for historical reference
+and are not pooled with the new results.
 
 | Item | Value |
 |---|---|
-| Machine | AMD Ryzen 9 7900X3D (12 cores / 24 threads), 63 GB RAM, NVMe SSD |
-| OS | Windows 11 Home |
-| Python | 3.13 (venv), dependencies pinned in `requirements.lock` |
-| Store | SQLite 3.50 (WAL, `synchronous=FULL`) |
+| Machine | x86-64 Mac, 16 logical CPUs |
+| OS | macOS 26.4.1 |
+| Python | 3.13.9 (venv), dependencies pinned in `requirements.lock` |
+| Store | SQLite 3.50.4 (WAL, `synchronous=FULL`) |
 | Processes | API (uvicorn), publication service (uvicorn), 1-2 worker processes, all separate OS processes started by `harness/procs.py` |
-| LLM | **simulated** for Parts 1-3 (deterministic latency and fault injection, `harness/llm.py`); the **real-model** run is reported separately in section 4 |
-| Failure injection | `os._exit(137)` inside the worker at a named point, or `TerminateProcess` from outside (equivalent to `SIGKILL`) |
+| LLM | **simulated** for Parts 1-3; the **real-model** runs against Anthropic Claude are reported separately in section 4 |
+| Failure injection | `os._exit(137)` inside the worker at a named point, or `SIGKILL` from outside |
+| Reproduction metadata | [Part 1](results/reproduced/part1.json), [Part 2](results/reproduced/part2.json), [Part 3](results/part3_controlled/params.json), [real model](results/reproduced/real_llm.json) |
+
+To rebuild the published report without new provider calls:
+
+```bash
+python scripts/report_tables.py --results-dir report/results/reproduced
+python scripts/analyze_part3.py
+python scripts/build_report.py
+```
 
 Simulated LLM latencies: `standard` jobs 0.4 s per LLM call and 0.15 s per
 tool call (Parts 1-2, unless a scenario overrides one step); load-test jobs
@@ -28,7 +40,7 @@ use `short` (1 s LLM, 0.3 s tool) and `long` (10 s LLM, 1 s tool) nominal
 latencies with a time scale of 0.1 (see Part 3). Latency jitter (±20 %) is
 seeded per job, so repeated runs replay the same work. Token counts of the
 simulator are `characters / 4` of prompt and output; costs are what those
-tokens would cost at Claude Opus 5.5 list prices ($4 / $20 per million input /
+tokens would cost using the harness's configured Opus 5.5 rates ($4 / $20 per million input /
 output tokens) and are labelled as estimates.
 
 ## 1. Part 1 - an agent that survives a restart
@@ -38,24 +50,24 @@ back-off 0.25 s × 2^n, publication HTTP timeout 0.75 s; the publication
 service withholds a `drop_ack` response for 2 s. Every scenario was run 5
 times (`python scripts/part1_recovery.py --reps 5`), each on a new job.
 
-| Scenario | n | final status | completion median (s) | completion minus outage (s) | outage: crash -> restarted worker ready (s) | ready -> job resumed: median / max (s) | repeated LLM / tool / publish calls per job | duplicate logical publications | extra LLM tokens per job (est.) | extra cost per job, Opus 5.5 prices (USD) |
+| Scenario | n | final status | completion median (s) | completion minus outage (s) | outage: crash -> restarted worker ready (s) | ready -> job resumed: median / max (ms) | repeated LLM / tool / publish calls per job | duplicate logical publications | extra LLM tokens per job (est.) | extra cost per job, Opus 5.5 prices (USD) |
 |---|---:|---|---:|---:|---:|---|---|---:|---:|---:|
-| baseline | 5 | SUCCEEDED | 1.64 | - | - | - / - | 0.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
-| crash_between_steps | 5 | SUCCEEDED | 2.37 | 1.66 | 0.73 | 0.001 / 0.001 | 0.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
-| crash_during_llm_call | 5 | SUCCEEDED | 3.53 | 2.82 | 0.70 | 0.001 / 0.001 | 1.0 / 0.0 / 0.0 | 0 | 325 | 0.00365 |
-| hard_kill_during_tool_call | 5 | SUCCEEDED | 4.60 | 3.86 | 0.74 | 0.001 / 0.001 | 0.0 / 1.0 / 0.0 | 0 | 0 | 0.00000 |
-| hard_kill_then_other_worker | 5 | SUCCEEDED | 7.99 | 7.26 | 0.73 | 2.791 / 3.237 | 0.0 / 1.0 / 0.0 | 0 | 0 | 0.00000 |
+| baseline | 5 | SUCCEEDED | 1.52 | - | - | - / - | 0.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
+| crash_between_steps | 5 | SUCCEEDED | 1.90 | 1.58 | 0.32 | 0.455 / 0.686 | 0.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
+| crash_during_llm_call | 5 | SUCCEEDED | 3.15 | 2.83 | 0.32 | 0.496 / 0.618 | 1.0 / 0.0 / 0.0 | 0 | 325 | 0.00365 |
+| hard_kill_during_tool_call | 5 | SUCCEEDED | 4.28 | 3.96 | 0.32 | 0.445 / 0.480 | 0.0 / 1.0 / 0.0 | 0 | 0 | 0.00000 |
+| hard_kill_then_other_worker | 5 | SUCCEEDED | 7.61 | 7.29 | 0.32 | 3171.556 / 3630.262 | 0.0 / 1.0 / 0.0 | 0 | 0 | 0.00000 |
 | lost_ack_on_publish | 5 | SUCCEEDED | 2.65 | - | - | - / - | 0.0 / 0.0 / 1.0 | 0 | 0 | 0.00000 |
-| crash_after_publish_before_commit | 5 | SUCCEEDED | 2.38 | 1.62 | 0.76 | 0.001 / 0.001 | 0.0 / 0.0 / 1.0 | 0 | 0 | 0.00000 |
-| transient_then_success | 5 | SUCCEEDED | 2.46 | - | - | - / - | 2.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
-| transient_exhausted | 5 | FAILED | 2.57 | - | - | - / - | 3.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
+| crash_after_publish_before_commit | 5 | SUCCEEDED | 1.97 | 1.65 | 0.32 | 0.477 / 0.505 | 0.0 / 0.0 / 1.0 | 0 | 0 | 0.00000 |
+| transient_then_success | 5 | SUCCEEDED | 2.29 | - | - | - / - | 2.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
+| transient_exhausted | 5 | FAILED | 2.44 | - | - | - / - | 3.0 / 0.0 / 0.0 | 0 | 0 | 0.00000 |
 
 Publication service over all Part 1 runs: 50 publish requests ({'created': 40, 'duplicate': 10}), 40 logical publications for 40 jobs, 0 duplicates.
 
 Terminal reason of the exhausted-retries scenario: `step draft failed after 4/4 attempts; retries exhausted; last transient error: injected transient error (attempt 4, first 99 attempts fail)`
 
 Column definitions: *outage* is the time from the crash to the restarted
-worker reporting ready (0.7 s, almost all Python process start-up);
+worker reporting ready (about 0.32 s, almost all Python process start-up);
 *ready -> job resumed* is from that moment to the first attempt of the
 affected job starting; *completion minus outage* removes the downtime from the
 job's end-to-end time; *repeated calls* are physical calls beyond the first
@@ -69,7 +81,7 @@ e.g. HTTP 503, is counted as unbilled).
 * **Crash between steps** (`extract` committed, worker killed before the next
   claim): the restarted worker continued with `draft`. `extract` was executed
   exactly once in all runs (0 repeated calls). Without the outage the job took
-  as long as the baseline (1.66 s vs 1.64 s).
+  nearly as long as the baseline (1.58 s vs. 1.52 s median).
 * **Crash during an LLM call** (`draft`, killed half-way through the call):
   the in-flight attempt was marked `lost`, the step re-ran on restart and the
   job succeeded. Cost of recovery: exactly one repeated LLM call per job
@@ -83,10 +95,10 @@ e.g. HTTP 503, is counted as unbilled).
 * **Detection of worker loss without a restart of the same worker**
   (`hard_kill_then_other_worker`: `w1` killed, a different worker `w2`
   started): `w2` cannot know that `w1` is dead, so it waits until the lease
-  expires. The job resumed 2.8 s (median; max 3.2 s) after `w2` was ready, i.e.
+  expires. The job resumed 3.17 s (median; max 3.63 s) after `w2` was ready, i.e.
   TTL minus the time since `w1`'s last renewal. When the *same* worker name
   restarts, it expires its predecessor's leases at start-up and resumes in
-  about 1 ms. The TTL is the knob: shorter detects loss faster but risks
+  under 1 ms in the observed same-name restarts. The TTL is the knob: shorter detects loss faster but risks
   expiring a live but stalled worker (its late result would then be discarded
   by the fencing epoch, so this costs work, not correctness).
 * **Lost acknowledgment** (`drop_ack`: the service committed the publication
@@ -116,14 +128,15 @@ for 40 succeeded jobs and stored exactly 40 publications.
 | outgoing notifications | at least once delivery, deduplicated by the receiver | harness outbox + publication service |
 
 No exactly-once claim is made for LLM calls, tool calls or tokens.
+Recovery timings are empirical results from five repetitions per scenario,
+not service-level guarantees.
 
 ## 2. Part 2 - an event-driven job lifecycle
 
 Setup: two worker processes (`w1`, `w2`), lease TTL 4 s, sweeper every
 0.25 s in each worker and in the API, 8 execution slots. `n = 30` trials per
 main scenario (`python scripts/part2_lifecycle.py --n 30`). All scenarios run
-against one database, and the invariants at the bottom are checked over the
-whole run.
+against one database. The reproduced run records 177 jobs and 694 transitions.
 
 | Scenario | Result |
 |---|---|
@@ -132,100 +145,105 @@ whole run.
 | 3. duplicate delivery (2 sequential + 3 concurrent copies per event) | 50 deliveries for 10 jobs: 10 applied, 40 reported as duplicate; 10 approval transitions; 10 publications |
 | 4a. approval after cancellation | 7 events, outcome ['late'], final ['CANCELLED'] |
 | 4b. approval after timeout | 7 events, outcome ['late'], final ['TIMED_OUT'] |
-| 5. race: approval vs cancel (30 trials) | 10 x `approve=late, cancel=applied, first=rc, final=CANCELLED`<br>20 x `approve=applied, cancel=applied, first=ra, final=CANCELLED` |
+| 5. race: approval vs cancel (30 trials) | 29 x `approve=late, cancel=applied, first=rc, final=CANCELLED`<br>1 x `approve=applied, cancel=applied, first=ra, final=CANCELLED` |
 | 5. race: cancel vs step completion (30 trials) | 18 x `cancel=applied, final=CANCELLED, draft_committed_before_cancel=False, steps_committed_after_cancel=0`<br>12 x `cancel=applied, final=CANCELLED, draft_committed_before_cancel=True, steps_committed_after_cancel=0` |
-| 5. race: approval vs cancel vs deadline (15 trials) | 4 x `approve=late, cancel=applied, final=CANCELLED`<br>9 x `approve=applied, cancel=late, final=TIMED_OUT`<br>1 x `approve=applied, cancel=applied, final=CANCELLED`<br>1 x `approve=applied, cancel=late, final=SUCCEEDED` |
-| 6. restart while waiting (all workers killed) | 5/5 kept WAITING_EVENT, approval_id and deadline; 5/5 SUCCEEDED after approval; a job whose deadline passed during the downtime became TIMED_OUT 0.845 s before the workers were restarted, i.e. while no worker was running |
+| 5. race: approval vs cancel vs deadline (15 trials) | 14 x `approve=late, cancel=late, final=TIMED_OUT`<br>1 x `approve=late, cancel=applied, final=CANCELLED` |
+| 6. restart while waiting (all workers killed) | 5/5 kept WAITING_EVENT, approval_id and deadline; 5/5 SUCCEEDED after approval; a job whose deadline passed during the downtime became TIMED_OUT 0.824 s before the workers were restarted, i.e. while no worker was running |
 
 | Latency | n | p50 (ms) | p95 (ms) | max (ms) |
 |---|---:|---:|---:|---:|
-| approval sent by client -> state transition committed | 30 | 0.89 | 1.04 | 13.26 |
-| approval received -> next step (publish) started | 30 | 15.22 | 36.84 | 43.96 |
-| deadline -> TIMED_OUT committed (waiting job) | 7 | 44.5 | 48.67 | 49.15 |
-| cancel sent -> running step aborted (processing stopped) | 30 | 66.13 | 251.94 | 258.43 |
-| cancel sent -> CANCELLED (waiting job) | 5 | 0.69 | 0.84 | 0.85 |
+| approval sent by client -> recorded transition timestamp | 30 | 2.02 | 3.1 | 5.64 |
+| approval received -> next step (publish) started | 30 | 14.1 | 36.87 | 46.89 |
+| deadline -> recorded TIMED_OUT transition (waiting job) | 7 | 184.66 | 193.31 | 194.36 |
+| cancel sent -> running step aborted (processing stopped) | 30 | 81.97 | 119.53 | 253.26 |
+| cancel sent -> CANCELLED (waiting job) | 5 | 1.35 | 2.52 | 2.8 |
 
 | Whole Part 2 run (all scenarios) | Value |
 |---|---:|
 | jobs | 177 |
-| transitions | 724 |
+| transitions | 694 |
 | invalid transitions | 0 |
 | transitions out of terminal state | 0 |
 | jobs with more than one terminal transition | 0 |
 | step results committed after terminal | 0 |
 | late step results discarded | 11 |
 | duplicate deliveries absorbed | 40 |
-| succeeded jobs | 46 |
-| logical publications | 46 |
+| succeeded jobs | 45 |
+| logical publications | 45 |
 | duplicate logical publications | 0 |
-| events by outcome | {'applied': 183, 'late': 38} |
-| jobs by status | {'CANCELLED': 107, 'SUCCEEDED': 46, 'TIMED_OUT': 24} |
+| events by outcome | {'applied': 149, 'late': 72} |
+| jobs by status | {'CANCELLED': 103, 'SUCCEEDED': 45, 'TIMED_OUT': 29} |
 
 ### Findings
 
-1. **Approval on time.** Every approved job continued and published. Applying
-   an event is a single transaction inside the API request, so the state
-   transition is committed about 1 ms after the client sends the event. The
-   next step (`publish`) starts on a worker a few tens of ms later: the claim
-   loop polls every 50 ms.
-2. **No approval.** Waiting jobs time out at their deadline; the lag between
-   `deadline_at` and the committed `TIMED_OUT` is bounded by the sweep
-   interval (0.25 s). Waiting jobs held no execution slot the whole time.
-3. **Duplicate delivery.** Each approval event was delivered five times (two
-   sequential copies, then three concurrent ones). Exactly one delivery per
-   event was applied; the others returned the original outcome with
-   `duplicate: true`. One transition and one publication per job.
-4. **Late events.** Approvals sent after cancellation or after the timeout were
-   recorded as `late`; the terminal state did not change.
-5. **Races.** The outcome always matches the documented rule (first committed
-   transition wins; the deadline is judged by commit time; publish is not
-   preemptible):
-   * *approval vs cancel*: when the cancel committed first the approval was
-     `late`; when the approval committed first the job went back to `RUNNING`
-     and the cancel then still applied because `publish` had not been claimed
-     yet. Both orders occur in the data.
-   * *cancel vs step completion*: in some trials `draft` committed just before
-     the cancel, in others the cancel came first and the `draft` result was
-     discarded. In every trial the job ended `CANCELLED` and **no step result
-     was committed after the cancellation**.
-   * *approval + cancel at the deadline* (both fired 5 ms before
-     `deadline_at`): events committed before the deadline were applied;
-     events committed after it found the job `TIMED_OUT` and were `late`,
-     because the API checks the deadline at commit time even if no sweeper has
-     run yet. In most trials the approval won just before the deadline and
-     moved the job to `RUNNING`, but the deadline passed before `publish` was
-     claimed, so the job timed out without publishing. In one trial `publish`
-     was claimed before the deadline: from that moment the job is in its commit
-     phase, the deadline no longer preempts it, and it finished `SUCCEEDED`;
-     the cancel committed after that and was `late`. All four outcome
-     combinations follow the rule.
-6. **Restart while waiting.** Both workers were killed while jobs waited.
-   After restart the jobs were still `WAITING_EVENT` with the same
-   `approval_id` and `deadline_at`, and approvals sent after the restart
-   completed them. A job whose deadline passed while all workers were down was
-   timed out by the API's sweeper while no worker was running (about 0.15 s
-   after its deadline: the workers were restarted 1 s after the deadline and
-   the job was already `TIMED_OUT` 0.85 s before that). In an earlier run,
-   before the API had a sweeper, the same job timed out only 1.1 s after the
-   workers came back; that is why the API sweeper was added.
-7. **Cancellation.** A waiting job is cancelled within a millisecond. A running
-   step stops a median 66 ms and at most 0.26 s after the cancel (p95
-   0.25 s). The worker's sweeper checks for the status change every 0.25 s
-   and cancels the local asyncio task; the lease is released and the late
-   result, if any, is discarded. These timings were measured with the
-   simulator, not a real provider. The current Anthropic adapter also cancels
-   and drains the nested HTTP task before returning, including when a
-   timeout occurs during the crash probe. Regression tests use an async
-   provider double to verify local cleanup; actual remote computation or
-   billing cannot be guaranteed to stop when the local request is cancelled.
+1. **Approval on time.** All 30 approved jobs continued and published.
+   Applying the event and changing the job state are one durable transaction.
+   Measured from client send to the recorded transition timestamp, p50 is
+   2.02 ms and p95 is 3.10 ms. The next step starts p50 14.10 ms / p95
+   36.87 ms after the recorded event receipt, consistent with the 50 ms
+   claim polling interval. The event and transition use the same logical
+   timestamp within the transaction. The first metric is a practical
+   client-side proxy, not a separate measurement of server receive-to-commit
+   latency: it includes local transport and scheduling overhead up to the
+   transaction timestamp and does not include subsequent commit overhead.
 
-**Cancellation boundaries.** New steps stop being launched at the moment the
-`CANCELLED` transition commits. Cancellation is detected at the next sweep
-(0.25 s nominal interval, with the heartbeat as a fallback); local cleanup
-can take additional time. A late result is discarded by
-the status/epoch check. Steps before `publish` have no external side effects,
-so nothing needs compensation; `publish` is the commit point and cannot be
-cancelled once claimed, so no publication ever needs to be retracted.
+2. **No approval.** All seven waiting jobs time out. The observed deadline-to-
+   transition lag has p50 184.66 ms, p95 193.31 ms, and max 194.36 ms,
+   less than the nominal 250 ms sweep interval in this run. Waiting jobs
+   release their execution slot while retaining an admission reservation.
+
+3. **Duplicate delivery.** Each approval was delivered five times
+   (two sequential copies, then three concurrent copies). Only one
+   transition was applied per event; 40 duplicates were absorbed for 10
+   jobs. Each of the 10 jobs produced exactly one publication.
+
+4. **Late events.** Seven approvals after cancellation and seven after
+   timeout were all recorded as late. None changed the respective
+   terminal state.
+
+5. **Races.** In 75 forced trials, all observed outcomes are consistent
+   with the documented transaction-order rule.
+   * Approval vs. cancel: 29 cancellations won before approval; in one
+     trial approval committed first, then cancellation still applied before
+     the publish commit phase. All 30 jobs ended CANCELLED.
+   * Cancel vs. step completion: 18 drafts did not commit before cancellation
+     and 12 did; no step result committed after cancellation.
+   * Approval and cancel fired near the deadline: 14 jobs had already
+     expired when the events were processed, so both events were late; one
+     cancellation applied before expiry and the approval was late. No
+     publish-at-deadline success was observed in this reproduction.
+     Different race outcomes can occur depending on timing; the earlier
+     Windows run demonstrated a successful non-preemptible publication
+     when it was claimed before the deadline. The outcomes are not pooled.
+
+6. **Restart while waiting.** Both workers were hard-killed while jobs waited.
+   All five retained their WAITING_EVENT status, original approval ID and
+   deadline, then completed after approval. Another deliberately short-
+   deadline job became TIMED_OUT 0.824 s before the workers restarted,
+   demonstrating that the API sweeper enforces deadlines without a worker.
+
+7. **Cancellation.** Waiting cancellation took p50 1.35 ms / p95 2.52 ms
+   from client send to recorded terminal transition. In 30 running-step
+   cancellations, processing stopped after p50 81.97 ms / p95 119.53 ms
+   (maximum 253.26 ms). The worker observes cancellation via the sweeper
+   (250 ms nominal interval) or heartbeat, then aborts the local task.
+   These are simulator measurements; provider-side cancellation and billing
+   are not guaranteed. The Anthropic adapter cancels and drains its nested
+   HTTP task before returning, including timeout/cancellation during the
+   crash probe, as verified using a network-free async provider double.
+
+Across all 177 jobs, 45 succeeded and produced 45 logical publications.
+There were zero duplicate logical publications, invalid transitions,
+transitions out of terminal states, repeated terminal transitions or step
+results committed after the terminal timestamp. Eleven late step results
+were discarded.
+
+**Cancellation boundaries.** New steps stop being launched when the
+CANCELLED transition becomes durable. Local cleanup may take additional
+time; stale results are discarded by the status/epoch check. Steps before
+publish have no publication side effects, so no publication needs
+compensation. Once publish is claimed, cancellation and deadline expiry
+do not preempt the commit phase; bounded publish retries remain in force.
 
 ## 3. Part 3 - backpressure and fair scheduling
 
@@ -399,24 +417,49 @@ were studied; larger workloads and varied weights remain future work.
 
 ## 4. Real-model run (reported separately from the simulator)
 
-`python scripts/real_llm_demo.py` runs the agent against the Anthropic API
-(`HARNESS_LLM=anthropic`, model `claude-opus-5-5`, effort `low`, SDK retries
-disabled so every physical call goes through the harness retry policy). Two
-jobs with `require_approval=true`: the first draft is rejected with feedback,
-the revision is approved and published. The second job is the same, but the
-worker is killed while the `draft` request is in flight and restarted.
+The reproduced experiment uses the Anthropic API
+(`HARNESS_LLM=anthropic`, model `claude-opus-5-5`, effort `low`,
+SDK retries disabled so every physical call goes through the harness
+retry policy). It ran two jobs requiring external approval:
+the initial draft was rejected with feedback, the revision was approved,
+and the report was published. In the second job, the worker was also
+terminated during the first draft request and restarted. The approval
+events are scripted reviewer actions for reproducibility.
 
-Model `claude-opus-5-5`, run 2026-12-22 18:45:56.
+Reproduction command (requires locally configured credentials; provider
+charges apply):
 
-| Run | status | completion (s) | steps | LLM calls (not committed) | input / output tokens | cost (USD) |
+```bash
+python scripts/real_llm_demo.py --model claude-opus-5-5 --output-dir var/reproduced
+```
+
+Model `claude-opus-5-5`, run 2026-12-23 01:15:48.
+
+| Run | status | completion (s) | steps | LLM calls (not committed) | input / output tokens | estimated cost for recorded usage (USD) |
 |---|---|---:|---|---:|---|---:|
-| normal | SUCCEEDED | 46.61 | 11 | 8 (0) | 8917 / 5061 | 0.13689 |
-| crash_during_draft | SUCCEEDED | 49.39 | 11 | 9 (1) | 8934 / 5088 | 0.1375 |
+| normal | SUCCEEDED | 49.08 | 11 | 8 (0) | 8980 / 5403 | 0.14398 |
+| crash_during_draft | SUCCEEDED | 47.75 | 11 | 9 (1) | 8830 / 5000 | 0.13532 |
 
-The two jobs ran on separate stacks a few minutes apart, with the same model
-and settings; the time shown is that of the first. The call lost in the crash
-is counted, but its tokens and cost are unknown to the harness and are not
-included.
+Both jobs succeeded under revision `0c769f4` on macOS. In both runs,
+the model chose an additional retrieval round before requesting approval;
+eleven steps committed. The normal run took 49.08 s and used eight LLM
+calls. The crash run took 47.75 s and started nine calls, one of which
+was lost and repeated (draft attempt 1 marked lost, attempt 2 committed).
+The earlier extract result was not repeated. The publication service
+registered exactly two publications for the two jobs with no duplicates.
+
+The recorded input/output counts are 8,980 / 5,403 tokens for the normal
+job and 8,830 / 5,000 for the crash job. The harness estimates $0.14398
+and $0.13532 respectively for the recorded usage ($0.27930 combined).
+The lost request has unknown provider-side usage: its local zero-token
+record is not evidence that no tokens were consumed or billed. These
+values use the configured price schedule, not a provider invoice.
+
+The crash run happened to finish faster than the normal run; with one run
+per condition and variable model outputs and network latency, this is not
+evidence that a crash improves performance or reduces cost. The experiment
+demonstrates recovery and idempotent publication with a real provider,
+not a statistically robust performance comparison.
 
 ## Answers to the assignment questions
 
@@ -460,9 +503,8 @@ The current implementation records confirmed token usage independently of
 step commits, including replies that lead to retries. Budget checks also
 cover approval requests and resumption. Prompt token estimates constrain
 requested output lengths but can differ from provider tokenization; unknown
-usage from lost responses cannot be recovered. The original measurements
-remain unchanged; the strengthened budget rules are covered by regression
-tests.
+usage from lost responses cannot be recovered. The strengthened budget rules are covered by regression
+tests; Parts 1, 2 and 4 have also been reproduced after these fixes.
 
 **How do you resolve races between cancellation, deadline expiry, and
 completion?**
@@ -517,8 +559,18 @@ unique key) is what makes the publication exactly-once across the boundary.
 * Scheduling only at step boundaries; a running 10 s step is never preempted.
 * Lease-based failure detection is bounded below by the TTL when a different
   worker must take over; the same-name restart path is immediate.
-* Failure scenarios and load use the LLM simulator; the real-model results are
-  from a small number of runs and show cost and behaviour, not statistics.
+* Parts 1-3 use the LLM simulator; the two real-model runs demonstrate
+  actual provider integration and recovery, not a population-wide latency
+  benchmark. Cost is an estimate based on recorded token usage, not an
+  invoice; usage for a lost response may be unknown.
+* The publish commit phase is not preempted by cancellation or the job
+  deadline, to avoid retracting a possibly registered publication. Bounded
+  publish retries still apply. The deadline is therefore not a strict
+  end-to-end completion guarantee once publication has started.
+* Part 2 measures client-send to the atomic transaction timestamp as a
+  practical event-handling latency proxy. The event and transition share a
+  logical timestamp; this instrumentation does not isolate HTTP ingress,
+  lock acquisition and commit latency separately.
 * The publication service is a test double with an idempotency key; a real
   receiver without one would need a read-before-write reconciliation step.
 * Load experiments run at a 0.1 time scale (see Part 3), so fixed overheads

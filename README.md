@@ -460,12 +460,22 @@ while overall successful throughput was 9.4% lower. All 466 B/C jobs
 succeeded in fair mode. The report discusses this trade-off and the effect of
 the cap in isolation.
 
-The earlier Windows two-policy measurements are preserved in
-`report/results/part3/` and are not pooled with these macOS measurements.
+All primary measurements have been reproduced on macOS. For Parts 1, 2
+and the real-model demonstration, see [reproduced results](report/results/reproduced/):
+45 recovery trials, 177 lifecycle jobs, and two successful real-model jobs.
+The real-model crash run repeated the lost draft request and did not
+produce a duplicate publication. The historical Windows results are
+preserved in `report/results/` (including `part3/`) and are not pooled with
+the new measurements.
 Use the reproduction directory above to avoid overwriting the published runs.
 The analyzer rejects missing runs and mismatched manifests or input streams.
-To regenerate the main report from the published results, run
-`python scripts/build_report.py`.
+To regenerate the main report from the published results, run:
+
+```bash
+python scripts/report_tables.py --results-dir report/results/reproduced
+python scripts/analyze_part3.py
+python scripts/build_report.py
+```
 
 Each script starts its own processes on free ports with an isolated run
 directory under `var/`, so they need nothing running beforehand.

@@ -40,9 +40,8 @@ The current implementation records confirmed token usage independently of
 step commits, including replies that lead to retries. Budget checks also
 cover approval requests and resumption. Prompt token estimates constrain
 requested output lengths but can differ from provider tokenization; unknown
-usage from lost responses cannot be recovered. The original measurements
-remain unchanged; the strengthened budget rules are covered by regression
-tests.
+usage from lost responses cannot be recovered. The strengthened budget rules are covered by regression
+tests; Parts 1, 2 and 4 have also been reproduced after these fixes.
 
 **How do you resolve races between cancellation, deadline expiry, and
 completion?**

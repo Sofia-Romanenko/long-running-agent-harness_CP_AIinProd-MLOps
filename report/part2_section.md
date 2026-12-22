@@ -3,73 +3,77 @@
 Setup: two worker processes (`w1`, `w2`), lease TTL 4 s, sweeper every
 0.25 s in each worker and in the API, 8 execution slots. `n = 30` trials per
 main scenario (`python scripts/part2_lifecycle.py --n 30`). All scenarios run
-against one database, and the invariants at the bottom are checked over the
-whole run.
+against one database. The reproduced run records 177 jobs and 694 transitions.
 
 {{part2_tables}}
 
 ### Findings
 
-1. **Approval on time.** Every approved job continued and published. Applying
-   an event is a single transaction inside the API request, so the state
-   transition is committed about 1 ms after the client sends the event. The
-   next step (`publish`) starts on a worker a few tens of ms later: the claim
-   loop polls every 50 ms.
-2. **No approval.** Waiting jobs time out at their deadline; the lag between
-   `deadline_at` and the committed `TIMED_OUT` is bounded by the sweep
-   interval (0.25 s). Waiting jobs held no execution slot the whole time.
-3. **Duplicate delivery.** Each approval event was delivered five times (two
-   sequential copies, then three concurrent ones). Exactly one delivery per
-   event was applied; the others returned the original outcome with
-   `duplicate: true`. One transition and one publication per job.
-4. **Late events.** Approvals sent after cancellation or after the timeout were
-   recorded as `late`; the terminal state did not change.
-5. **Races.** The outcome always matches the documented rule (first committed
-   transition wins; the deadline is judged by commit time; publish is not
-   preemptible):
-   * *approval vs cancel*: when the cancel committed first the approval was
-     `late`; when the approval committed first the job went back to `RUNNING`
-     and the cancel then still applied because `publish` had not been claimed
-     yet. Both orders occur in the data.
-   * *cancel vs step completion*: in some trials `draft` committed just before
-     the cancel, in others the cancel came first and the `draft` result was
-     discarded. In every trial the job ended `CANCELLED` and **no step result
-     was committed after the cancellation**.
-   * *approval + cancel at the deadline* (both fired 5 ms before
-     `deadline_at`): events committed before the deadline were applied;
-     events committed after it found the job `TIMED_OUT` and were `late`,
-     because the API checks the deadline at commit time even if no sweeper has
-     run yet. In most trials the approval won just before the deadline and
-     moved the job to `RUNNING`, but the deadline passed before `publish` was
-     claimed, so the job timed out without publishing. In one trial `publish`
-     was claimed before the deadline: from that moment the job is in its commit
-     phase, the deadline no longer preempts it, and it finished `SUCCEEDED`;
-     the cancel committed after that and was `late`. All four outcome
-     combinations follow the rule.
-6. **Restart while waiting.** Both workers were killed while jobs waited.
-   After restart the jobs were still `WAITING_EVENT` with the same
-   `approval_id` and `deadline_at`, and approvals sent after the restart
-   completed them. A job whose deadline passed while all workers were down was
-   timed out by the API's sweeper while no worker was running (about 0.15 s
-   after its deadline: the workers were restarted 1 s after the deadline and
-   the job was already `TIMED_OUT` 0.85 s before that). In an earlier run,
-   before the API had a sweeper, the same job timed out only 1.1 s after the
-   workers came back; that is why the API sweeper was added.
-7. **Cancellation.** A waiting job is cancelled within a millisecond. A running
-   step stops a median 66 ms and at most 0.26 s after the cancel (p95
-   0.25 s). The worker's sweeper checks for the status change every 0.25 s
-   and cancels the local asyncio task; the lease is released and the late
-   result, if any, is discarded. These timings were measured with the
-   simulator, not a real provider. The current Anthropic adapter also cancels
-   and drains the nested HTTP task before returning, including when a
-   timeout occurs during the crash probe. Regression tests use an async
-   provider double to verify local cleanup; actual remote computation or
-   billing cannot be guaranteed to stop when the local request is cancelled.
+1. **Approval on time.** All 30 approved jobs continued and published.
+   Applying the event and changing the job state are one durable transaction.
+   Measured from client send to the recorded transition timestamp, p50 is
+   2.02 ms and p95 is 3.10 ms. The next step starts p50 14.10 ms / p95
+   36.87 ms after the recorded event receipt, consistent with the 50 ms
+   claim polling interval. The event and transition use the same logical
+   timestamp within the transaction. The first metric is a practical
+   client-side proxy, not a separate measurement of server receive-to-commit
+   latency: it includes local transport and scheduling overhead up to the
+   transaction timestamp and does not include subsequent commit overhead.
 
-**Cancellation boundaries.** New steps stop being launched at the moment the
-`CANCELLED` transition commits. Cancellation is detected at the next sweep
-(0.25 s nominal interval, with the heartbeat as a fallback); local cleanup
-can take additional time. A late result is discarded by
-the status/epoch check. Steps before `publish` have no external side effects,
-so nothing needs compensation; `publish` is the commit point and cannot be
-cancelled once claimed, so no publication ever needs to be retracted.
+2. **No approval.** All seven waiting jobs time out. The observed deadline-to-
+   transition lag has p50 184.66 ms, p95 193.31 ms, and max 194.36 ms,
+   less than the nominal 250 ms sweep interval in this run. Waiting jobs
+   release their execution slot while retaining an admission reservation.
+
+3. **Duplicate delivery.** Each approval was delivered five times
+   (two sequential copies, then three concurrent copies). Only one
+   transition was applied per event; 40 duplicates were absorbed for 10
+   jobs. Each of the 10 jobs produced exactly one publication.
+
+4. **Late events.** Seven approvals after cancellation and seven after
+   timeout were all recorded as late. None changed the respective
+   terminal state.
+
+5. **Races.** In 75 forced trials, all observed outcomes are consistent
+   with the documented transaction-order rule.
+   * Approval vs. cancel: 29 cancellations won before approval; in one
+     trial approval committed first, then cancellation still applied before
+     the publish commit phase. All 30 jobs ended CANCELLED.
+   * Cancel vs. step completion: 18 drafts did not commit before cancellation
+     and 12 did; no step result committed after cancellation.
+   * Approval and cancel fired near the deadline: 14 jobs had already
+     expired when the events were processed, so both events were late; one
+     cancellation applied before expiry and the approval was late. No
+     publish-at-deadline success was observed in this reproduction.
+     Different race outcomes can occur depending on timing; the earlier
+     Windows run demonstrated a successful non-preemptible publication
+     when it was claimed before the deadline. The outcomes are not pooled.
+
+6. **Restart while waiting.** Both workers were hard-killed while jobs waited.
+   All five retained their WAITING_EVENT status, original approval ID and
+   deadline, then completed after approval. Another deliberately short-
+   deadline job became TIMED_OUT 0.824 s before the workers restarted,
+   demonstrating that the API sweeper enforces deadlines without a worker.
+
+7. **Cancellation.** Waiting cancellation took p50 1.35 ms / p95 2.52 ms
+   from client send to recorded terminal transition. In 30 running-step
+   cancellations, processing stopped after p50 81.97 ms / p95 119.53 ms
+   (maximum 253.26 ms). The worker observes cancellation via the sweeper
+   (250 ms nominal interval) or heartbeat, then aborts the local task.
+   These are simulator measurements; provider-side cancellation and billing
+   are not guaranteed. The Anthropic adapter cancels and drains its nested
+   HTTP task before returning, including timeout/cancellation during the
+   crash probe, as verified using a network-free async provider double.
+
+Across all 177 jobs, 45 succeeded and produced 45 logical publications.
+There were zero duplicate logical publications, invalid transitions,
+transitions out of terminal states, repeated terminal transitions or step
+results committed after the terminal timestamp. Eleven late step results
+were discarded.
+
+**Cancellation boundaries.** New steps stop being launched when the
+CANCELLED transition becomes durable. Local cleanup may take additional
+time; stale results are discarded by the status/epoch check. Steps before
+publish have no publication side effects, so no publication needs
+compensation. Once publish is claimed, cancellation and deadline expiry
+do not preempt the commit phase; bounded publish retries remain in force.
