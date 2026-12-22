@@ -1,0 +1,464 @@
+{
+ "fair": {
+  "runs": 3,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "jobs_submitted": 1324,
+  "jobs_succeeded": 920,
+  "wait_by_tenant_class": {
+   "A/short": {
+    "n": 252,
+    "wait_p50_s": 0.5,
+    "wait_p95_s": 23.91,
+    "wait_max_s": 29.47,
+    "wait_p95_per_seed": [
+     24.88,
+     21.15,
+     21.45
+    ],
+    "first_step_wait_p95_s": 8.06,
+    "latency_p50_s": 0.86,
+    "latency_p95_s": 24.28
+   },
+   "A/long": {
+    "n": 202,
+    "wait_p50_s": 12.49,
+    "wait_p95_s": 37.56,
+    "wait_max_s": 38.17,
+    "wait_p95_per_seed": [
+     37.62,
+     36.67,
+     37.74
+    ],
+    "first_step_wait_p95_s": 9.66,
+    "latency_p50_s": 15.63,
+    "latency_p95_s": 40.72
+   },
+   "B/short": {
+    "n": 162,
+    "wait_p50_s": 0.08,
+    "wait_p95_s": 3.41,
+    "wait_max_s": 5.06,
+    "wait_p95_per_seed": [
+     0.85,
+     1.79,
+     4.46
+    ],
+    "first_step_wait_p95_s": 0.79,
+    "latency_p50_s": 0.45,
+    "latency_p95_s": 3.79
+   },
+   "B/long": {
+    "n": 74,
+    "wait_p50_s": 0.25,
+    "wait_p95_s": 3.13,
+    "wait_max_s": 4.01,
+    "wait_p95_per_seed": [
+     0.91,
+     1.35,
+     3.56
+    ],
+    "first_step_wait_p95_s": 0.72,
+    "latency_p50_s": 3.48,
+    "latency_p95_s": 6.4
+   },
+   "C/short": {
+    "n": 155,
+    "wait_p50_s": 0.05,
+    "wait_p95_s": 2.82,
+    "wait_max_s": 5.68,
+    "wait_p95_per_seed": [
+     1.24,
+     1.39,
+     4.57
+    ],
+    "first_step_wait_p95_s": 0.8,
+    "latency_p50_s": 0.43,
+    "latency_p95_s": 3.18
+   },
+   "C/long": {
+    "n": 75,
+    "wait_p50_s": 0.17,
+    "wait_p95_s": 3.12,
+    "wait_max_s": 3.87,
+    "wait_p95_per_seed": [
+     2.5,
+     1.72,
+     3.6
+    ],
+    "first_step_wait_p95_s": 0.95,
+    "latency_p50_s": 3.35,
+    "latency_p95_s": 6.15
+   }
+  },
+  "per_tenant": {
+   "A": {
+    "submitted": 858,
+    "rejected_429": 248,
+    "timed_out": 156,
+    "timed_out_by_class": {
+     "short": 156,
+     "long": 0
+    },
+    "succeeded": 454,
+    "work_s": 770.3132638931274,
+    "work_s_contended": 310.5377266407013,
+    "work_share": 0.571,
+    "work_share_contended": 0.622
+   },
+   "B": {
+    "submitted": 236,
+    "rejected_429": 0,
+    "timed_out": 0,
+    "timed_out_by_class": {
+     "short": 0,
+     "long": 0
+    },
+    "succeeded": 236,
+    "work_s": 290.3907835483551,
+    "work_s_contended": 85.89754915237427,
+    "work_share": 0.215,
+    "work_share_contended": 0.172
+   },
+   "C": {
+    "submitted": 230,
+    "rejected_429": 0,
+    "timed_out": 0,
+    "timed_out_by_class": {
+     "short": 0,
+     "long": 0
+    },
+    "succeeded": 230,
+    "work_s": 287.73091173171997,
+    "work_s_contended": 102.95291042327881,
+    "work_share": 0.213,
+    "work_share_contended": 0.206
+   }
+  },
+  "throughput_jobs_s": {
+   "steady": 2.333,
+   "burst": 1.833,
+   "recovery": 1.839,
+   "overall": 2.024
+  },
+  "max_queue_wait_s": 38.17,
+  "max_oldest_queued_age_s": 14.54,
+  "max_runnable_queue": 86,
+  "concurrency_observed": {
+   "max_active_steps": 4,
+   "max_active_per_tenant": 3
+  },
+  "failed": 0
+ },
+ "fifo": {
+  "runs": 3,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "jobs_submitted": 1324,
+  "jobs_succeeded": 1025,
+  "wait_by_tenant_class": {
+   "A/short": {
+    "n": 375,
+    "wait_p50_s": 4.54,
+    "wait_p95_s": 28.34,
+    "wait_max_s": 29.66,
+    "wait_p95_per_seed": [
+     28.73,
+     28.31,
+     27.87
+    ],
+    "first_step_wait_p95_s": 6.82,
+    "latency_p50_s": 4.9,
+    "latency_p95_s": 28.66
+   },
+   "A/long": {
+    "n": 221,
+    "wait_p50_s": 11.2,
+    "wait_p95_s": 33.55,
+    "wait_max_s": 35.69,
+    "wait_p95_per_seed": [
+     30.97,
+     27.42,
+     35.01
+    ],
+    "first_step_wait_p95_s": 7.13,
+    "latency_p50_s": 14.22,
+    "latency_p95_s": 36.76
+   },
+   "B/short": {
+    "n": 137,
+    "wait_p50_s": 0.15,
+    "wait_p95_s": 26.33,
+    "wait_max_s": 28.56,
+    "wait_p95_per_seed": [
+     21.1,
+     27.89,
+     20.0
+    ],
+    "first_step_wait_p95_s": 6.2,
+    "latency_p50_s": 0.52,
+    "latency_p95_s": 26.69
+   },
+   "B/long": {
+    "n": 74,
+    "wait_p50_s": 1.1,
+    "wait_p95_s": 33.8,
+    "wait_max_s": 35.77,
+    "wait_p95_per_seed": [
+     29.67,
+     19.19,
+     34.86
+    ],
+    "first_step_wait_p95_s": 6.54,
+    "latency_p50_s": 4.31,
+    "latency_p95_s": 37.0
+   },
+   "C/short": {
+    "n": 143,
+    "wait_p50_s": 1.05,
+    "wait_p95_s": 28.26,
+    "wait_max_s": 29.49,
+    "wait_p95_per_seed": [
+     25.34,
+     28.56,
+     27.64
+    ],
+    "first_step_wait_p95_s": 6.68,
+    "latency_p50_s": 1.42,
+    "latency_p95_s": 28.61
+   },
+   "C/long": {
+    "n": 75,
+    "wait_p50_s": 1.71,
+    "wait_p95_s": 32.99,
+    "wait_max_s": 35.83,
+    "wait_p95_per_seed": [
+     31.2,
+     26.72,
+     33.55
+    ],
+    "first_step_wait_p95_s": 6.91,
+    "latency_p50_s": 4.72,
+    "latency_p95_s": 36.08
+   }
+  },
+  "per_tenant": {
+   "A": {
+    "submitted": 858,
+    "rejected_429": 180,
+    "timed_out": 82,
+    "timed_out_by_class": {
+     "short": 82,
+     "long": 0
+    },
+    "succeeded": 596,
+    "work_s": 858.5069823265076,
+    "work_s_contended": 400.9672739505768,
+    "work_share": 0.598,
+    "work_share_contended": 0.759
+   },
+   "B": {
+    "submitted": 236,
+    "rejected_429": 0,
+    "timed_out": 25,
+    "timed_out_by_class": {
+     "short": 25,
+     "long": 0
+    },
+    "succeeded": 211,
+    "work_s": 289.53150033950806,
+    "work_s_contended": 55.85333824157715,
+    "work_share": 0.202,
+    "work_share_contended": 0.106
+   },
+   "C": {
+    "submitted": 230,
+    "rejected_429": 0,
+    "timed_out": 12,
+    "timed_out_by_class": {
+     "short": 12,
+     "long": 0
+    },
+    "succeeded": 218,
+    "work_s": 287.3218638896942,
+    "work_s_contended": 71.39751601219177,
+    "work_share": 0.2,
+    "work_share_contended": 0.135
+   }
+  },
+  "throughput_jobs_s": {
+   "steady": 2.328,
+   "burst": 1.567,
+   "recovery": 2.561,
+   "overall": 2.255
+  },
+  "max_queue_wait_s": 35.83,
+  "max_oldest_queued_age_s": 9.0,
+  "max_runnable_queue": 113,
+  "concurrency_observed": {
+   "max_active_steps": 4,
+   "max_active_per_tenant": 4
+  },
+  "failed": 0
+ },
+ "fifo_capped": {
+  "runs": 3,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "jobs_submitted": 1324,
+  "jobs_succeeded": 1015,
+  "wait_by_tenant_class": {
+   "A/short": {
+    "n": 345,
+    "wait_p50_s": 2.77,
+    "wait_p95_s": 28.65,
+    "wait_max_s": 29.53,
+    "wait_p95_per_seed": [
+     24.85,
+     29.09,
+     27.67
+    ],
+    "first_step_wait_p95_s": 6.91,
+    "latency_p50_s": 3.15,
+    "latency_p95_s": 29.0
+   },
+   "A/long": {
+    "n": 220,
+    "wait_p50_s": 13.19,
+    "wait_p95_s": 34.05,
+    "wait_max_s": 35.23,
+    "wait_p95_per_seed": [
+     34.06,
+     28.59,
+     34.48
+    ],
+    "first_step_wait_p95_s": 7.84,
+    "latency_p50_s": 16.43,
+    "latency_p95_s": 37.28
+   },
+   "B/short": {
+    "n": 149,
+    "wait_p50_s": 0.96,
+    "wait_p95_s": 23.79,
+    "wait_max_s": 29.42,
+    "wait_p95_per_seed": [
+     22.92,
+     23.1,
+     29.17
+    ],
+    "first_step_wait_p95_s": 5.19,
+    "latency_p50_s": 1.3,
+    "latency_p95_s": 24.17
+   },
+   "B/long": {
+    "n": 74,
+    "wait_p50_s": 1.13,
+    "wait_p95_s": 32.23,
+    "wait_max_s": 33.41,
+    "wait_p95_per_seed": [
+     18.58,
+     15.38,
+     32.8
+    ],
+    "first_step_wait_p95_s": 6.35,
+    "latency_p50_s": 4.3,
+    "latency_p95_s": 35.21
+   },
+   "C/short": {
+    "n": 152,
+    "wait_p50_s": 0.87,
+    "wait_p95_s": 23.69,
+    "wait_max_s": 27.66,
+    "wait_p95_per_seed": [
+     22.98,
+     23.01,
+     25.88
+    ],
+    "first_step_wait_p95_s": 5.43,
+    "latency_p50_s": 1.24,
+    "latency_p95_s": 24.04
+   },
+   "C/long": {
+    "n": 75,
+    "wait_p50_s": 1.12,
+    "wait_p95_s": 30.76,
+    "wait_max_s": 32.92,
+    "wait_p95_per_seed": [
+     20.44,
+     20.37,
+     31.48
+    ],
+    "first_step_wait_p95_s": 6.08,
+    "latency_p50_s": 4.4,
+    "latency_p95_s": 33.87
+   }
+  },
+  "per_tenant": {
+   "A": {
+    "submitted": 858,
+    "rejected_429": 198,
+    "timed_out": 95,
+    "timed_out_by_class": {
+     "short": 95,
+     "long": 0
+    },
+    "succeeded": 565,
+    "work_s": 847.6050894260406,
+    "work_s_contended": 383.22620391845703,
+    "work_share": 0.594,
+    "work_share_contended": 0.73
+   },
+   "B": {
+    "submitted": 236,
+    "rejected_429": 0,
+    "timed_out": 13,
+    "timed_out_by_class": {
+     "short": 13,
+     "long": 0
+    },
+    "succeeded": 223,
+    "work_s": 290.42190504074097,
+    "work_s_contended": 61.37424039840698,
+    "work_share": 0.204,
+    "work_share_contended": 0.117
+   },
+   "C": {
+    "submitted": 230,
+    "rejected_429": 0,
+    "timed_out": 3,
+    "timed_out_by_class": {
+     "short": 3,
+     "long": 0
+    },
+    "succeeded": 227,
+    "work_s": 287.84928727149963,
+    "work_s_contended": 80.0336000919342,
+    "work_share": 0.202,
+    "work_share_contended": 0.153
+   }
+  },
+  "throughput_jobs_s": {
+   "steady": 2.333,
+   "burst": 1.533,
+   "recovery": 2.517,
+   "overall": 2.233
+  },
+  "max_queue_wait_s": 35.23,
+  "max_oldest_queued_age_s": 9.36,
+  "max_runnable_queue": 113,
+  "concurrency_observed": {
+   "max_active_steps": 4,
+   "max_active_per_tenant": 3
+  },
+  "failed": 0
+ }
+}

@@ -59,19 +59,24 @@ first committed transition and no terminal state changed.
 
 **What ensures fairness, and what happens during sustained overload?**
 Weighted fair queuing on tenant virtual time (service received / weight)
-decides which tenant gets the next free slot; a per-tenant concurrency cap
-keeps one tenant from occupying every slot; aging inside a tenant prevents
-priority starvation; an idle tenant re-enters at the current virtual time so
-it cannot bank credit. Under sustained overload the queues grow until
-admission control rejects new jobs with 429 (`max_queued_per_tenant` first
-hits the heavy tenant, `max_queued_jobs` hits everyone). The current admission
-policy counts every unfinished job, including jobs awaiting approval, while
-execution slots remain available to other work. Returning from approval
-cannot bypass either limit. This policy was hardened after the original
-measurements, which used jobs that did not require approval in Part 3.
-Admitted jobs whose
-deadline passes in the queue end as `TIMED_OUT`. Bounded queues keep waiting
-time bounded; the cost is rejected and expired work, which Part 3 counts.
+decides which eligible tenant gets the next free slot. The per-tenant
+concurrency cap prevents one tenant from occupying every slot; priority aging
+reduces starvation risk within a tenant, and an idle tenant re-enters at the
+current virtual time rather than banking credit. Part 3 compares fair against
+FIFO with the same cap: light-tenant p95 queue waits fall by approximately
+86–90%, with lower overall throughput. This illustrates scheduler isolation
+under the measured workload rather than a universal latency guarantee.
+
+Under sustained overload, admission control rejects new jobs with HTTP 429
+when either admission limit is reached. The current policy counts every
+unfinished job, including jobs awaiting approval, while waiting jobs hold no
+execution slot. Returning from approval cannot bypass either limit. Admitted
+jobs that reach their deadline before publication is committed are subject
+to timeout (the publish commit phase is not preempted). Part 3 reports both
+rejections and expirations so that low observed wait percentiles cannot hide
+unsuccessful work. Finite admission capacity bounds queue size; deadlines
+bound how long ordinary admitted work can remain pending.
+
 
 **Which guarantees come from your chosen infrastructure, and which do you
 implement in application code?**

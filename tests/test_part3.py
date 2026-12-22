@@ -92,3 +92,28 @@ def test_historical_summary_is_unchanged():
     root = Path(load.ROOT) / "report" / "results"
     params, runs = analysis.load(str(root / "part3"))
     assert analysis.analyze(params, runs) == json.loads((root / "part3_summary.json").read_text())
+
+
+def test_published_controlled_results_are_reproducible():
+    root = Path(load.ROOT) / "report" / "results" / "part3_controlled"
+    params, runs = analysis.load(str(root))
+    assert params["seeds"] == [1, 2, 3]
+    assert set(runs) == set(load.POLICY_ENV)
+    for policy, rs in runs.items():
+        for r in rs:
+            expected = load.job_stream(r["seed"])
+            assert [{k: x[k] for k in ("at", "phase", "tenant", "cls", "key")}
+                    for x in r["submitted"]] == expected
+            assert {x["http"] for x in r["submitted"]} <= {201, 429}
+            admitted_ids = {x["job_id"] for x in r["submitted"] if x["http"] == 201}
+            assert admitted_ids == {j["job_id"] for j in r["jobs"]}
+            assert {j["status"] for j in r["jobs"]} <= {"SUCCEEDED", "TIMED_OUT"}
+            assert all(a["ended_at"] for a in r["attempts"])
+    table = analysis.analyze(params, runs)
+    assert table == json.loads((root / "part3_summary.json").read_text())
+    assert analysis.markdown(table).strip() == (root / "part3_tables.md").read_text().strip()
+    for policy, summary in table.items():
+        observed = summary["concurrency_observed"]
+        assert observed["max_active_steps"] <= params["slots"]
+        cap = params["policy_env"][policy]["HARNESS_MAX_ACTIVE_PER_TENANT"]
+        assert observed["max_active_per_tenant"] <= (cap or params["slots"])

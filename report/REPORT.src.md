@@ -8,6 +8,10 @@ from it (`scripts/report_tables.py`, `scripts/analyze_part3.py`,
 
 ## 0. Environment and method
 
+Parts 1, 2 and 4 retain the original Windows measurements described below.
+Part 3 reports the subsequent controlled macOS experiment with three policies
+and a separate environment manifest. The two environments are not pooled.
+
 | Item | Value |
 |---|---|
 | Machine | AMD Ryzen 9 7900X3D (12 cores / 24 threads), 63 GB RAM, NVMe SSD |

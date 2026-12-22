@@ -178,7 +178,7 @@ def charts(params, runs, fig_dir):
     fig.savefig(os.path.join(fig_dir, "queue_active_over_time.png"), dpi=120)
     plt.close(fig)
 
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.5), sharey=False)
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.5), sharey=True)
     for i, c in enumerate(CLASSES):
         ax = axes[i]
         x = range(len(TENANTS))
@@ -192,8 +192,9 @@ def charts(params, runs, fig_dir):
         ax.set_xticks(list(x), TENANTS)
         ax.set_title(f"{c} jobs: p95 queue wait (s)")
         ax.grid(axis="y", alpha=.3)
-        ax.legend()
-    fig.tight_layout()
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=len(policies), frameon=False)
+    fig.tight_layout(rect=(0, 0, 1, 0.91))
     fig.savefig(os.path.join(fig_dir, "p95_wait_by_tenant_class.png"), dpi=120)
     plt.close(fig)
 

@@ -417,8 +417,8 @@ model call.
 |---|---|---|
 | `python scripts/part1_recovery.py --reps 5` | crash between steps, crash during an LLM call, hard kill during a tool call (same-name restart and takeover by another worker), lost publication ack, crash after publishing before commit, transient errors recovered / exhausted | `report/results/part1.json` |
 | `python scripts/part2_lifecycle.py --n 30` | approval on time, approval missing (timeout), duplicate event delivery (sequential and concurrent), late events after cancel / timeout, races (approval vs cancel, cancel vs step completion, approval + cancel at the deadline), restart while waiting, cancellation stop time | `report/results/part2.json` |
-| `python scripts/part3_load.py --seeds 1 2 3` | 3-phase load (steady / burst / recovery), 3 tenants, 2 job classes, fair, uncapped FIFO, and capped FIFO with identical job streams | `report/results/part3_controlled/*.json` |
-| `python scripts/analyze_part3.py` | tables and charts from all controlled load runs | `report/results/part3_controlled/part3_tables.md`, `report/results/part3_controlled/figures/*.png` |
+| `python scripts/part3_load.py --seeds 1 2 3 --output-dir var/part3_reproduction` | 3-phase load (steady / burst / recovery), 3 tenants, 2 job classes, fair, uncapped FIFO, and capped FIFO with identical job streams | `var/part3_reproduction/*.json` |
+| `python scripts/analyze_part3.py --results-dir var/part3_reproduction` | tables and charts from the reproduced runs | `var/part3_reproduction/part3_tables.md`, `var/part3_reproduction/figures/*.png` |
 | `python scripts/real_llm_demo.py` | real-model run (needs credentials) | `report/results/real_llm.json` |
 
 **Controlled scheduling comparison.** `fair` and `fifo_capped` both have four
@@ -437,10 +437,20 @@ python scripts/part3_load.py --seeds 1 --phase-scale 0.05 --output-dir var/part3
 python scripts/analyze_part3.py --results-dir var/part3_smoke
 ```
 
-The existing report and `report/results/part3/` contain historical two-policy
-measurements. The new controlled results are stored separately and must not be
-combined with those measurements. The analyzer rejects missing runs and
-mismatched manifests or input streams.
+The [report](report/REPORT.md) includes the complete controlled experiment:
+all nine runs, [raw results and manifest](report/results/part3_controlled/),
+tables and charts. With the same tenant cap, fair scheduling reduced the
+pooled p95 queue wait for B/C by approximately 86–90% relative to capped FIFO,
+while overall successful throughput was 9.4% lower. All 466 B/C jobs
+succeeded in fair mode. The report discusses this trade-off and the effect of
+the cap in isolation.
+
+The earlier Windows two-policy measurements are preserved in
+`report/results/part3/` and are not pooled with these macOS measurements.
+Use the reproduction directory above to avoid overwriting the published runs.
+The analyzer rejects missing runs and mismatched manifests or input streams.
+To regenerate the main report from the published results, run
+`python scripts/build_report.py`.
 
 Each script starts its own processes on free ports with an isolated run
 directory under `var/`, so they need nothing running beforehand.

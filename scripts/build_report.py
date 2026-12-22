@@ -19,6 +19,10 @@ def main():
 
     def sub(m):
         name = m.group(1)
+        if name == "part3_controlled_tables":
+            path = os.path.join(ROOT, "report", "results", "part3_controlled", "part3_tables.md")
+            with open(path, encoding="utf-8") as f:
+                return f.read().strip()
         for p in (os.path.join(ROOT, "report", "results", f"{name}.md"), os.path.join(ROOT, "report", f"{name}.md")):
             if os.path.exists(p):
                 return open(p, encoding="utf-8").read().strip()

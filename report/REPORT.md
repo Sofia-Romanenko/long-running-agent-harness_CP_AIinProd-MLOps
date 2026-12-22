@@ -8,6 +8,10 @@ from it (`scripts/report_tables.py`, `scripts/analyze_part3.py`,
 
 ## 0. Environment and method
 
+Parts 1, 2 and 4 retain the original Windows measurements described below.
+Part 3 reports the subsequent controlled macOS experiment with three policies
+and a separate environment manifest. The two environments are not pooled.
+
 | Item | Value |
 |---|---|
 | Machine | AMD Ryzen 9 7900X3D (12 cores / 24 threads), 63 GB RAM, NVMe SSD |
@@ -227,140 +231,171 @@ cancelled once claimed, so no publication ever needs to be retracted.
 
 ### Setup
 
-The tables and figures in this section are the historical two-policy
-measurements from the Windows environment described above. They compare two
-configurations that differ in both scheduling and per-tenant concurrency.
-Consequently, they cannot establish the independent contribution of weighted
-fair scheduling. The updated runner adds a third configuration, capped FIFO
-(`fifo_capped`), with the same three-slot tenant cap as fair scheduling.
-The following commands run and analyze all three configurations on one machine:
+This section reports a controlled nine-run experiment on macOS, using the
+same machine and software environment for all three policies. Earlier
+two-policy Windows measurements are preserved in
+[results/part3](results/part3) but are not pooled with these data.
+The additional capped FIFO control separates the contribution of the
+scheduler from that of the tenant concurrency cap.
+
+The measured harness revision, exact dependency versions and experiment
+parameters are recorded in [the manifest](results/part3_controlled/params.json).
+To reproduce the experiment without overwriting the published results:
 
 ```bash
-python scripts/part3_load.py --seeds 1 2 3
-python scripts/analyze_part3.py
+python scripts/part3_load.py --seeds 1 2 3 --output-dir var/part3_reproduction
+python scripts/analyze_part3.py --results-dir var/part3_reproduction
 ```
-
-The new results will be saved in `report/results/part3_controlled/`.
-No measurements from this controlled comparison are claimed here until all
-nine runs have been completed. The historical data remains unchanged.
 
 | Parameter | Value |
 |---|---|
-| Resources (both policies) | 1 worker process, **4 execution slots** (global step limit) |
-| Fair policy | weighted fair queuing on tenant virtual time, **per-tenant cap 3 slots**, aging 10 s, equal weights |
-| FIFO baseline | one shared queue ordered by the time a step became runnable, no per-tenant cap |
-| Admission (both) | at most 120 queued/running jobs in total and 80 per tenant, else HTTP 429 |
+| Environment | macOS 26.4.1 (x86-64, 16 logical CPUs), Python 3.13.9, SQLite 3.50.4 |
+| Resources (all policies) | 1 worker process, **4 execution slots** (global step limit) |
+| Fair policy (`fair`) | weighted fair queuing on tenant virtual time, **per-tenant cap 3 slots**, aging 10 s, equal weights |
+| FIFO baseline (`fifo`) | shared FIFO queue, no per-tenant concurrency cap |
+| Matched-cap FIFO control (`fifo_capped`) | same FIFO scheduler, **per-tenant cap 3 slots** |
+| Admission (all policies) | at most 120 unfinished jobs in total and 80 per tenant, else HTTP 429; no approval required for these jobs |
 | Tenants | A (heavy), B, C |
-| Job classes | `short`: 3 LLM steps of 1 s + 0.3 s tool; `long`: 3 LLM steps of 10 s + 1 s tool (nominal), plus `publish`. 70 % short / 30 % long |
-| Time scale | 0.1, so steps really take ~0.1 s and ~1 s. All times below are real seconds; multiply by 10 for the nominal durations |
+| Job classes | `short`: 3 LLM steps of 1 s + 0.3 s tool; `long`: 3 LLM steps of 10 s + 1 s tool (nominal), plus `publish`. 70% short / 30% long |
+| Time scale | 0.1, so LLM steps actually take approximately 0.1 s and 1 s. Reported latencies are real seconds |
 | Deadlines | short 30 s, long 60 s (real), measured from submission |
-| Capacity | ≈ 3.45 jobs/s (4 slots / mean work 1.16 slot-s per job) |
-| Phases | **steady** 60 s at 70 % of capacity (A 50 %, B 25 %, C 25 % of arrivals); **burst** 30 s at 200 % (A 80 %, B 10 %, C 10 %); **recovery** 60 s at 40 % (A 50 %, B 25 %, C 25 %) |
-| Runs | 3 seeds (1, 2, 3) × 2 policies. Each seed replays the **identical** job stream (Poisson arrivals, classes, and per-job seeded latencies) under both policies |
-| Jobs | 426 / 423 / 475 submitted per seed, 1 324 per policy |
+| Nominal capacity | approximately 3.45 jobs/s (4 slots / mean work 1.16 slot-s per job, excluding fixed overhead) |
+| Phases | **steady** 60 s at 70% of capacity (A 50%, B 25%, C 25% of arrivals); **burst** 30 s at 200% (A 80%, B 10%, C 10%); **recovery** 60 s at 40% (A 50%, B 25%, C 25%) |
+| Runs | 3 seeds (1, 2, 3) × 3 policies; policy order rotates by seed. The same seeded arrivals, classes and simulated step latencies are replayed under each policy |
+| Jobs | 426 / 423 / 475 submissions per seed; 1,324 per policy and 3,972 across all nine runs |
 
 *Waiting time* is the sum over a job's steps of the time each step was runnable
 but not running (`attempts.queue_wait_s`), i.e. queueing at every step
 boundary, not only before the first step. Distributions are over succeeded
 jobs pooled from the three seeds; `n` is the number of observations and the
-p95 of each seed is listed separately to show run-to-run spread.
+p95 of each seed is listed separately to show variation between runs.
+Overall throughput divides successful completions by the total observation
+time (at least 150 s per seed, extended through the last job completion).
+The contended window is seconds 60–105 (burst plus the first 15 s of
+recovery); it does not imply that every tenant was continuously backlogged.
 
 | Tenant/class | Policy | n | wait p50 (s) | wait p95 (s) | p95 per seed | wait max (s) | latency p95 (s) |
 |---|---|---:|---:|---:|---|---:|---:|
-| A/short | fair | 252 | 0.68 | 25.75 | 27.37, 23.94, 24.0 | 29.52 | 26.17 |
-| A/short | fifo | 334 | 3.31 | 28.24 | 26.89, 28.77, 25.85 | 29.47 | 28.66 |
-| A/long | fair | 196 | 13.37 | 40.0 | 40.41, 36.24, 39.98 | 41.71 | 43.1 |
-| A/long | fifo | 216 | 12.08 | 33.65 | 32.91, 29.55, 35.01 | 36.13 | 36.72 |
-| B/short | fair | 162 | 0.1 | 4.3 | 1.09, 2.87, 5.45 | 6.32 | 4.7 |
-| B/short | fifo | 132 | 0.39 | 25.44 | 23.29, 26.51, 21.12 | 29.23 | 25.84 |
-| B/long | fair | 74 | 0.36 | 3.73 | 1.4, 1.96, 3.91 | 4.23 | 6.93 |
-| B/long | fifo | 74 | 1.77 | 34.29 | 31.75, 21.69, 35.23 | 35.42 | 37.53 |
-| C/short | fair | 155 | 0.11 | 2.71 | 1.34, 1.15, 5.28 | 7.17 | 3.09 |
-| C/short | fifo | 133 | 1.19 | 26.69 | 25.55, 26.44, 27.46 | 29.38 | 27.1 |
-| C/long | fair | 75 | 0.17 | 3.64 | 2.64, 1.28, 4.71 | 5.32 | 6.82 |
-| C/long | fifo | 75 | 3.37 | 33.26 | 32.57, 29.29, 33.72 | 36.45 | 36.32 |
+| A/short | fair | 252 | 0.5 | 23.91 | 24.88, 21.15, 21.45 | 29.47 | 24.28 |
+| A/short | fifo | 375 | 4.54 | 28.34 | 28.73, 28.31, 27.87 | 29.66 | 28.66 |
+| A/short | fifo_capped | 345 | 2.77 | 28.65 | 24.85, 29.09, 27.67 | 29.53 | 29.0 |
+| A/long | fair | 202 | 12.49 | 37.56 | 37.62, 36.67, 37.74 | 38.17 | 40.72 |
+| A/long | fifo | 221 | 11.2 | 33.55 | 30.97, 27.42, 35.01 | 35.69 | 36.76 |
+| A/long | fifo_capped | 220 | 13.19 | 34.05 | 34.06, 28.59, 34.48 | 35.23 | 37.28 |
+| B/short | fair | 162 | 0.08 | 3.41 | 0.85, 1.79, 4.46 | 5.06 | 3.79 |
+| B/short | fifo | 137 | 0.15 | 26.33 | 21.1, 27.89, 20.0 | 28.56 | 26.69 |
+| B/short | fifo_capped | 149 | 0.96 | 23.79 | 22.92, 23.1, 29.17 | 29.42 | 24.17 |
+| B/long | fair | 74 | 0.25 | 3.13 | 0.91, 1.35, 3.56 | 4.01 | 6.4 |
+| B/long | fifo | 74 | 1.1 | 33.8 | 29.67, 19.19, 34.86 | 35.77 | 37.0 |
+| B/long | fifo_capped | 74 | 1.13 | 32.23 | 18.58, 15.38, 32.8 | 33.41 | 35.21 |
+| C/short | fair | 155 | 0.05 | 2.82 | 1.24, 1.39, 4.57 | 5.68 | 3.18 |
+| C/short | fifo | 143 | 1.05 | 28.26 | 25.34, 28.56, 27.64 | 29.49 | 28.61 |
+| C/short | fifo_capped | 152 | 0.87 | 23.69 | 22.98, 23.01, 25.88 | 27.66 | 24.04 |
+| C/long | fair | 75 | 0.17 | 3.12 | 2.5, 1.72, 3.6 | 3.87 | 6.15 |
+| C/long | fifo | 75 | 1.71 | 32.99 | 31.2, 26.72, 33.55 | 35.83 | 36.08 |
+| C/long | fifo_capped | 75 | 1.12 | 30.76 | 20.44, 20.37, 31.48 | 32.92 | 33.87 |
 
 | Policy | Tenant | submitted | rejected (429) | timed out (short/long) | succeeded | work share (all) | work share (contended window) |
 |---|---|---:|---:|---|---:|---:|---:|
-| fair | A | 858 | 252 | 158 (158/0) | 448 | 0.563 | 0.604 |
-| fair | B | 236 | 0 | 0 (0/0) | 236 | 0.22 | 0.181 |
-| fair | C | 230 | 0 | 0 (0/0) | 230 | 0.217 | 0.215 |
-| fifo | A | 858 | 190 | 118 (118/0) | 550 | 0.592 | 0.749 |
-| fifo | B | 236 | 0 | 30 (30/0) | 206 | 0.205 | 0.112 |
-| fifo | C | 230 | 0 | 22 (22/0) | 208 | 0.203 | 0.14 |
+| fair | A | 858 | 248 | 156 (156/0) | 454 | 0.571 | 0.622 |
+| fair | B | 236 | 0 | 0 (0/0) | 236 | 0.215 | 0.172 |
+| fair | C | 230 | 0 | 0 (0/0) | 230 | 0.213 | 0.206 |
+| fifo | A | 858 | 180 | 82 (82/0) | 596 | 0.598 | 0.759 |
+| fifo | B | 236 | 0 | 25 (25/0) | 211 | 0.202 | 0.106 |
+| fifo | C | 230 | 0 | 12 (12/0) | 218 | 0.2 | 0.135 |
+| fifo_capped | A | 858 | 198 | 95 (95/0) | 565 | 0.594 | 0.73 |
+| fifo_capped | B | 236 | 0 | 13 (13/0) | 223 | 0.204 | 0.117 |
+| fifo_capped | C | 230 | 0 | 3 (3/0) | 227 | 0.202 | 0.153 |
 
 | Policy | throughput steady | burst | recovery | overall (jobs/s) | max queue wait (s) | max oldest-queued age (s) | max runnable queue | max active steps | max active per tenant |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fair | 2.322 | 1.778 | 1.844 | 2.01 | 41.71 | 15.71 | 85 | 4 | 3 |
-| fifo | 2.328 | 1.444 | 2.283 | 2.12 | 36.45 | 9.24 | 115 | 4 | 4 |
+| fair | 2.333 | 1.833 | 1.839 | 2.024 | 38.17 | 14.54 | 86 | 4 | 3 |
+| fifo | 2.328 | 1.567 | 2.561 | 2.255 | 35.83 | 9.0 | 113 | 4 | 4 |
+| fifo_capped | 2.333 | 1.533 | 2.517 | 2.233 | 35.23 | 9.36 | 113 | 4 | 3 |
 
-![Queue length and active steps](figures/queue_active_over_time.png)
+Fair vs. fifo_capped compares scheduling under identical limits. FIFO vs. fifo_capped compares the effect of the tenant limit. Wait percentiles describe successful jobs only; compare rejection and timeout counts as well.
 
-![Execution slots by tenant](figures/slots_by_tenant.png)
+![Queue length and active steps, seed 1](results/part3_controlled/figures/queue_active_over_time.png)
 
-![p95 wait by tenant and class](figures/p95_wait_by_tenant_class.png)
+![Execution slots by tenant, seed 1](results/part3_controlled/figures/slots_by_tenant.png)
+
+![Pooled p95 wait by tenant and class](results/part3_controlled/figures/p95_wait_by_tenant_class.png)
 
 ### Interpretation
 
-* **Isolation of the light tenants is the main effect.** Under FIFO, B's and
-  C's jobs queue behind A's burst: p95 waits of 25-34 s for both classes, and
-  52 of their short jobs missed the 30 s deadline. Under the fair policy their
-  p95 waits are 2.7-4.3 s in every seed and none of their jobs timed out or was
-  rejected. Their median wait (0.1-0.4 s) is barely affected by the burst.
-* **The heavy tenant pays for it.** A's short jobs wait a little less
-  (the policy also interleaves A's own short and long steps), but A's long jobs
-  wait longer (p95 40 s vs 34 s), A gets more 429s (252 vs 190: under fair
-  scheduling its backlog drains more slowly, so it reaches its 80-job
-  admission limit sooner) and more of its short jobs expire in the queue (158
-  vs 118). All rejections in both policies hit only A: the per-tenant
-  admission limit stops one tenant from filling the shared queue.
-* **Throughput costs about 5 %** (2.01 vs 2.12 completed jobs/s overall;
-  burst 1.78 vs 1.44, recovery 1.84 vs 2.28). A plausible contributor is the per-tenant cap,
-  visible in the slots chart: when only A has work (about 100-125 s) only 3
-  of 4 slots are busy. The cap prevents A alone from occupying all slots; a work-conserving alternative (let A use the 4th slot
-  when no one else is waiting, preempting nothing) would recover most of the
-  throughput but give back some of the latency guarantee, because a new
-  B/C step could then wait for one of A's steps to finish.
-* **Work share vs weights.** Weights are equal, so the fair target while all
-  tenants are backlogged is 1/3 each. In the contended window (burst start +
-  45 s) A still received 60 % of the service because B and C did not have
-  enough demand to use their third: weighted fair queuing is max-min fair,
-  so capacity the light tenants leave unused goes to A. Under FIFO A took 75 %
-  of that window, and B and C got only what was left after A's backlog.
-* **Starvation.** The oldest runnable step was never older than 15.7 s (fair)
-  / 9.2 s (FIFO), and the longest total waits are bounded by the deadlines
-  (41.7 s / 36.5 s). Nobody starves indefinitely in either policy: FIFO cannot
-  starve by construction, and the fair policy charges virtual time to whoever
-  is served, so a backlogged tenant always becomes the minimum again. A's
-  higher oldest-queued age under fair scheduling is the intended effect: its
-  steps are the ones that wait. Within a tenant, aging bounds how long a
-  low-priority job can be overtaken (unit test
-  `test_aging_lets_low_priority_job_overtake`).
-* **Bounded workload.** The global limit of 4 and the per-tenant limit of 3
-  were never exceeded (max observed overlap of attempt intervals: 4 / 3 under
-  fair; FIFO has no per-tenant cap and reached 4). The queue peaked at 85
-  (fair) / 115 (FIFO) runnable steps and drained after the burst in both
-  cases.
-* **Overload policy.** Sustained overload is turned into explicit, observable
-  outcomes: 429 with `Retry-After` at admission, and `TIMED_OUT` for admitted
-  jobs whose deadline passes while queued. Neither policy looks at deadlines
-  when ordering, so short jobs (30 s deadline) of the overloaded tenant are
-  the ones that expire; the long jobs' 60 s deadline was never reached.
-  Deadline-aware ordering (earliest deadline first within a tenant) or
-  rejecting jobs that cannot meet their deadline at admission would turn some
-  of these expirations into immediate rejections.
+* **Scheduling adds isolation beyond the cap.** Fair and capped FIFO use
+  identical global and tenant limits. Relative to capped FIFO, fair scheduling
+  reduces the pooled p95 queue wait for B/short from 23.79 s to 3.41 s
+  (85.7%), B/long from 32.23 s to 3.13 s (90.3%), C/short from 23.69 s to
+  2.82 s (88.1%), and C/long from 30.76 s to 3.12 s (89.9%). The direction
+  holds for each of the three seeds in every light-tenant class. All 466
+  light-tenant jobs succeed under fair scheduling; 16 expire with capped FIFO
+  and 37 with uncapped FIFO. No light-tenant submission is rejected in any
+  mode. Since the latency distributions exclude timed-out jobs, these outcome
+  counts are necessary to interpret the percentiles.
+
+* **The cap alone helps but does not solve head-of-line blocking.** Capped
+  FIFO reduces light-tenant timeouts from 37 to 16 relative to uncapped FIFO.
+  However, its pooled light-tenant p95 waits remain 23.69–32.23 s. The cap
+  prevents A alone from occupying all slots; FIFO can still order eligible
+  work from other tenants behind A's backlog as slots become available.
+
+* **Protection comes at a cost to the heavy tenant.** Under fair scheduling,
+  A completes 454 of 858 submissions versus 565 with capped FIFO and 596
+  with uncapped FIFO. Fair reduces A's short-job p95 wait to 23.91 s
+  (from 28.65 s with capped FIFO), but A's long-job p95 increases from 34.05 s
+  to 37.56 s. Fair also rejects 248 of A's submissions and times out 156 of
+  its admitted jobs, compared with 198 rejections and 95 timeouts under
+  capped FIFO. All admission rejections occur in A; this is consistent with
+  the tenant admission limit and skewed offered load.
+
+* **Throughput trade-off.** Across all three seeds, fair completes 920 of
+  1,324 submissions, capped FIFO completes 1,015, and uncapped FIFO 1,025.
+  Overall throughput is 2.024, 2.233 and 2.255 successful jobs/s respectively.
+  Fair is approximately 9.4% below the matched-cap FIFO control, while
+  capped FIFO is approximately 1.0% below uncapped FIFO. Fair completes
+  more jobs per second during the burst (1.833 vs. 1.533 for capped FIFO),
+  but fewer during recovery (1.839 vs. 2.517). Thus fairness and total
+  successful throughput are different objectives; the observed loss is not
+  explained by the concurrency cap alone.
+
+* **Work share vs. weights.** During seconds 60–105, A receives 62.2% of
+  measured attempt execution time with fair scheduling, 73.0% with capped FIFO
+  and 75.9% with uncapped FIFO. B and C together receive approximately 37.8%,
+  27.0% and 24.1%, respectively. Equal weights target equal service opportunity
+  among continuously backlogged eligible tenants, not equal realized shares
+  regardless of demand or concurrency limits. A supplies most of the offered
+  work, so these observed shares need not be one third each.
+
+* **Bounded workload and overload.** The maximum observed concurrency is
+  four active attempts in all modes; maximum per-tenant concurrency is three
+  in both capped modes and four in uncapped FIFO. Maximum runnable queue sizes
+  are 86 (fair), 113 (capped FIFO) and 113 (uncapped FIFO). All admitted jobs
+  reach a terminal state in every run, with zero FAILED jobs; rejections and
+  timeouts are expected overload outcomes rather than unhandled failures.
+  All observed timeouts affect the short class with its 30 s deadline.
+
+* **Starvation and limits of evidence.** The largest sampled age of the oldest
+  runnable step is 14.54 s (fair), 9.36 s (capped FIFO), and 9.00 s (uncapped
+  FIFO). These are finite-run observations, not a proof of starvation freedom
+  under arbitrary sustained overload. Virtual-time accounting and priority
+  aging are intended to prevent indefinite overtaking of eligible work;
+  deadlines provide a terminal outcome instead of allowing an unbounded
+  wait. The experiment demonstrates strong light-tenant isolation for this
+  workload, not universal superiority or a production latency guarantee.
 
 ### Limitation: scheduling at step boundaries
 
-Steps are not preempted. A short job that arrives when all slots run long
-steps waits for the first of those steps to finish: up to one long step
-(1 s here, 10 s nominal) even under the fair policy, plus the same wait
-again at each later step boundary if the slots are still busy. The per-tenant
-cap prevents A from holding all four slots. Both the cap and the scheduling
-policy may contribute to the observed lower waits for B and C.
-Shorter steps (splitting long LLM calls, streaming) would make the policy
-finer-grained; preemption would require cancelling and repeating an LLM call,
-which costs tokens.
+Running steps are not preempted. A new short job may wait for a long step
+to finish and incur additional waiting at later boundaries. The cap
+prevents A from holding all four slots, and the matched-cap comparison
+demonstrates the additional contribution of fair scheduling. Splitting
+long calls into shorter steps could improve scheduling granularity;
+cancelling and replaying an LLM call would incur additional work and
+potential token cost. Deadline-aware ordering is another candidate for
+further evaluation, especially for overloaded tenants. Only three seeds,
+equal weights, simulated step latencies and one resource configuration
+were studied; larger workloads and varied weights remain future work.
 
 ## 4. Real-model run (reported separately from the simulator)
 
@@ -444,19 +479,24 @@ first committed transition and no terminal state changed.
 
 **What ensures fairness, and what happens during sustained overload?**
 Weighted fair queuing on tenant virtual time (service received / weight)
-decides which tenant gets the next free slot; a per-tenant concurrency cap
-keeps one tenant from occupying every slot; aging inside a tenant prevents
-priority starvation; an idle tenant re-enters at the current virtual time so
-it cannot bank credit. Under sustained overload the queues grow until
-admission control rejects new jobs with 429 (`max_queued_per_tenant` first
-hits the heavy tenant, `max_queued_jobs` hits everyone). The current admission
-policy counts every unfinished job, including jobs awaiting approval, while
-execution slots remain available to other work. Returning from approval
-cannot bypass either limit. This policy was hardened after the original
-measurements, which used jobs that did not require approval in Part 3.
-Admitted jobs whose
-deadline passes in the queue end as `TIMED_OUT`. Bounded queues keep waiting
-time bounded; the cost is rejected and expired work, which Part 3 counts.
+decides which eligible tenant gets the next free slot. The per-tenant
+concurrency cap prevents one tenant from occupying every slot; priority aging
+reduces starvation risk within a tenant, and an idle tenant re-enters at the
+current virtual time rather than banking credit. Part 3 compares fair against
+FIFO with the same cap: light-tenant p95 queue waits fall by approximately
+86–90%, with lower overall throughput. This illustrates scheduler isolation
+under the measured workload rather than a universal latency guarantee.
+
+Under sustained overload, admission control rejects new jobs with HTTP 429
+when either admission limit is reached. The current policy counts every
+unfinished job, including jobs awaiting approval, while waiting jobs hold no
+execution slot. Returning from approval cannot bypass either limit. Admitted
+jobs that reach their deadline before publication is committed are subject
+to timeout (the publish commit phase is not preempted). Part 3 reports both
+rejections and expirations so that low observed wait percentiles cannot hide
+unsuccessful work. Finite admission capacity bounds queue size; deadlines
+bound how long ordinary admitted work can remain pending.
+
 
 **Which guarantees come from your chosen infrastructure, and which do you
 implement in application code?**

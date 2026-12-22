@@ -1,0 +1,146 @@
+{
+ "time_scale": 0.1,
+ "slots": 4,
+ "per_tenant_cap_fair": 3,
+ "capacity_jobs_s": 3.445305770887166,
+ "phases": [
+  [
+   "steady",
+   60,
+   0.7,
+   {
+    "A": 0.5,
+    "B": 0.25,
+    "C": 0.25
+   }
+  ],
+  [
+   "burst",
+   30,
+   2.0,
+   {
+    "A": 0.8,
+    "B": 0.1,
+    "C": 0.1
+   }
+  ],
+  [
+   "recovery",
+   60,
+   0.4,
+   {
+    "A": 0.5,
+    "B": 0.25,
+    "C": 0.25
+   }
+  ]
+ ],
+ "class_mix": {
+  "short": 0.7,
+  "long": 0.3
+ },
+ "deadline_s": {
+  "short": 30.0,
+  "long": 60.0
+ },
+ "env_common": {
+  "HARNESS_TIME_SCALE": 0.1,
+  "HARNESS_MAX_ACTIVE_STEPS": 4,
+  "HARNESS_MAX_QUEUED_JOBS": 120,
+  "HARNESS_MAX_QUEUED_PER_TENANT": 80,
+  "HARNESS_POLL_S": 0.01,
+  "HARNESS_LOG_LEVEL": "WARNING",
+  "HARNESS_AGING_S": 10,
+  "HARNESS_LLM": "sim",
+  "HARNESS_TENANT_WEIGHTS": "",
+  "HARNESS_ALLOW_FAULTS": 0,
+  "HARNESS_LEASE_TTL_S": 6.0,
+  "HARNESS_HEARTBEAT_S": 1.0,
+  "HARNESS_SWEEP_S": 0.25,
+  "HARNESS_DEFAULT_MAX_STEPS": 12,
+  "HARNESS_DEFAULT_TOKEN_BUDGET": 40000,
+  "HARNESS_DEFAULT_PRIORITY": 0,
+  "HARNESS_PUBLISH_TIMEOUT_S": 2.0,
+  "HARNESS_RETRY_MAX_ATTEMPTS": 4,
+  "HARNESS_RETRY_INITIAL_BACKOFF_S": 0.5,
+  "HARNESS_RETRY_MULTIPLIER": 2.0,
+  "HARNESS_RETRY_MAX_BACKOFF_S": 8.0,
+  "HARNESS_RETRY_TIMEOUT_S": 30.0
+ },
+ "policy_env": {
+  "fair": {
+   "HARNESS_POLICY": "fair",
+   "HARNESS_MAX_ACTIVE_PER_TENANT": 3
+  },
+  "fifo": {
+   "HARNESS_POLICY": "fifo",
+   "HARNESS_MAX_ACTIVE_PER_TENANT": 0
+  },
+  "fifo_capped": {
+   "HARNESS_POLICY": "fifo",
+   "HARNESS_MAX_ACTIVE_PER_TENANT": 3
+  }
+ },
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "policies": [
+  "fair",
+  "fifo",
+  "fifo_capped"
+ ],
+ "environment": {
+  "os": "macOS-26.4.1-x86_64-i386-64bit-Mach-O",
+  "machine": "x86_64",
+  "cpu_count": 16,
+  "python": "3.13.9",
+  "sqlite": "3.50.4",
+  "revision": "2e02a6a2c96b4900d0ad92b383aeef5934f1470a",
+  "packages": {
+   "httpx2": "2.18.1",
+   "pip": "25.2",
+   "kiwisolver": "1.5.1",
+   "starlette": "1.10.0",
+   "numpy": "2.5.5",
+   "colorama": "0.4.6",
+   "Pygments": "2.21.0",
+   "httpx": "0.29.0",
+   "opentelemetry-api": "1.46.1",
+   "pydantic_core": "2.50.5",
+   "annotated-doc": "0.0.7",
+   "httpcore2": "2.18.1",
+   "pydantic": "2.14.4",
+   "fonttools": "4.69.1",
+   "anthropic": "2.18.0",
+   "fastapi": "0.166.0",
+   "click": "8.5.1",
+   "docstring_parser": "0.18.0",
+   "iniconfig": "2.3.1",
+   "httpcore": "1.0.9",
+   "packaging": "26.4",
+   "pillow": "13.0.0",
+   "contourpy": "1.4.0",
+   "pluggy": "1.7.0",
+   "typing-inspection": "0.4.5",
+   "h11": "0.16.0",
+   "sniffio": "1.3.1",
+   "matplotlib": "3.11.2",
+   "truststore": "0.10.5",
+   "certifi": "2026.11.20",
+   "pytest": "9.2.0",
+   "cycler": "0.12.1",
+   "annotated-types": "0.8.0",
+   "idna": "3.21",
+   "tzdata": "2026.6",
+   "uvicorn": "0.56.0",
+   "anyio": "4.16.0",
+   "typing_extensions": "4.16.0",
+   "jiter": "0.19.0",
+   "python-dateutil": "4.0.0",
+   "pyparsing": "3.3.3"
+  }
+ },
+ "experiment_id": "8700132238e9a598"
+}
