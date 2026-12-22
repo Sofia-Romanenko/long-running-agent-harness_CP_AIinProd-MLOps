@@ -106,12 +106,13 @@ transactions on one disk.
 
 The agent prepares a report from the documents in [data/docs](data/docs).
 
-Two document collections are available:
+Two document collections are included, and a third can be imported from a public source:
 
 | Corpus | Location | Documents | Words | Purpose |
 |---|---|---:|---:|---|
 | Baseline | `data/docs/` | 6 | 417 | Original fixture; unchanged for previously published experiments |
 | Extended | `data/docs_extended/` | 30 | 6,269 | Six byte-identical baseline documents plus 24 explicitly labelled synthetic operations documents |
+| GitLab Handbook | `var/corpora/gitlab/docs/` | Up to 120 source pages, split into chunks | Measured at import | Real corporate infrastructure documentation, imported from a pinned public source |
 
 The synthetic extension elaborates the same Lumen scenario with incident
 reviews, migration and certificate controls, operational risks, customer
@@ -122,6 +123,15 @@ The document tool ranks Markdown files by lexical term frequency, returns
 at most `docs_per_retrieval` documents (default 4), and excludes previously
 retrieved documents. The agent can choose up to two retrieval rounds; it does
 not send the whole collection to the model.
+
+For the real-domain demonstration, the [GitLab corpus specification](data/gitlab_corpus/README.md)
+documents the pinned source, selection, chunking, license and provenance
+manifest. Import it without credentials using `python scripts/prepare_gitlab_corpus.py`.
+The source excerpts remain local in the ignored `var/` directory, while the
+import configuration and the experiment's source identifiers and checksums
+make the input reproducible. The GitLab experiment uses a separate research
+question about actual documented infrastructure procedures instead of the
+Lumen scenario.
 
 ```
 retrieve ─► extract ─► draft ─► decide ──call_tool──────────► retrieve (new query)
@@ -439,6 +449,9 @@ model call.
 | `python scripts/real_llm_demo.py --output-dir var/reproduced` | real-model run (needs credentials; billed by provider) | `var/reproduced/real_llm.json` |
 | `python scripts/real_llm_demo.py --corpus extended --inspect-corpus` | preview the 30-document corpus manifest and first retrieval (no credentials or paid calls) | console |
 | `python scripts/real_llm_demo.py --corpus extended --skip-crash --output-dir var/extended_corpus` | additional real-model run with the expanded corpus and the same default retrieval limit | `var/extended_corpus/real_llm.json` |
+| `python scripts/prepare_gitlab_corpus.py` | download and chunk the pinned public GitLab Handbook snapshot (no key or paid calls) | `var/corpora/gitlab/` |
+| `python scripts/real_llm_demo.py --corpus gitlab --inspect-corpus` | validate source checksums and preview first retrieval with pinned source links (no paid calls) | console |
+| `python scripts/real_llm_demo.py --corpus gitlab --skip-crash --output-dir var/gitlab_experiment` | additional real-model demonstration using GitLab documentation | `var/gitlab_experiment/real_llm.json` |
 
 **Recovery, lifecycle and real-model reproduction.** The above commands
 create separate result files without replacing the historical measurements.

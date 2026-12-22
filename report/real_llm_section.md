@@ -118,3 +118,28 @@ Evidence: [recovered raw result](results/extended_corpus/real_llm.json),
 [published report](results/extended_corpus/final_report.md), and
 [generated measurements](results/extended_corpus/real_llm_tables.md).
 The original real-model and simulated measurements were not replaced.
+
+### Proposed generalization experiment: public GitLab Handbook
+
+A third scenario is prepared using a pinned snapshot of the real GitLab
+Handbook's public infrastructure documentation. The [source specification](../data/gitlab_corpus/README.md)
+defines an importer selecting up to 120 substantive Markdown source pages,
+normalizing and splitting them into excerpts of at most 350 body words and
+2,800 body characters. File hashes, the exact upstream license, pinned source
+URLs and actual counts are recorded in a local manifest. The earlier Lumen
+fixtures and measurements remain unchanged.
+
+```bash
+python scripts/prepare_gitlab_corpus.py
+python scripts/real_llm_demo.py --corpus gitlab --inspect-corpus
+python scripts/real_llm_demo.py --corpus gitlab --skip-crash --output-dir var/gitlab_experiment
+```
+
+The GitLab topic concerns documented production reliability, incident response,
+monitoring, capacity planning and change management. The report should
+distinguish documented procedures from measured outcomes and cite the source
+URLs. The Handbook is not a complete incident event dataset. Because the topic
+and domain change, the additional job would demonstrate that the harness works
+with real corporate documents, not provide a controlled latency or quality
+comparison. No imported corpus size, provider result, or quality outcome is
+claimed until the import and actual provider-backed run have completed.

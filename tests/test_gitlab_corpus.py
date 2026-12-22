@@ -1,0 +1,104 @@
+"""Offline importer tests use invented fixture pages, never live provider calls."""
+import io
+import json
+import sys
+import tarfile
+from pathlib import Path
+
+import pytest
+
+from scripts import prepare_gitlab_corpus as importer
+from scripts import real_llm_demo as demo
+
+
+REV = importer.DEFAULT_REVISION
+LICENSE = b"Copyright (c) Test Fixture\nPermission is hereby granted for this test fixture.\n"
+
+
+def make_archive(path: Path, members: dict[str, bytes]) -> None:
+    with tarfile.open(path, "w:gz") as tar:
+        for name, body in members.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(body)
+            tar.addfile(member, io.BytesIO(body))
+
+
+@pytest.fixture
+def source_archive(tmp_path):
+    root = f"handbook-{REV}-content-handbook-engineering-infrastructure-platforms"
+    first = ("---\ntitle: Incident management fixture\n---\n\n" +
+             "<!-- OMIT COMMENT -->\n```sh\nOMIT COMMAND\n```\n" +
+             "Incident responders review service availability and recovery evidence. " * 140).encode()
+    second = ("# Capacity planning fixture\n\n" + "Capacity teams monitor resource saturation and validate forecasts. " * 50).encode()
+    third = ("# Team planning fixture\n\n" + "A team reviews its calendar and meeting notes each week. " * 20).encode()
+    archive = tmp_path / "snapshot.tar.gz"
+    make_archive(archive, {f"{root}/{importer.SCOPE}/incident-management/_index.md": first,
+                           f"{root}/{importer.SCOPE}/capacity-planning.md": second,
+                           f"{root}/{importer.SCOPE}/team.md": third,
+                           f"{root}/{importer.SCOPE}/redirect.md": b"Page moved.",
+                           f"{root}/content/handbook/company/unrelated.md": third,
+                           f"{root}/images/example.png": b"not markdown"})
+    license_path = tmp_path / "LICENSE"
+    license_path.write_bytes(LICENSE)
+    return archive, license_path
+
+
+def test_offline_import_is_deterministic_bounded_and_attributed(tmp_path, source_archive):
+    archive, _ = source_archive
+    files = importer.archive_sources(archive, REV)
+    assert len(files) == 4
+    a = importer.build_corpus(files, LICENSE, REV, tmp_path / "first", 2)
+    b = importer.build_corpus(files, LICENSE, REV, tmp_path / "second", 2)
+    assert a == b
+    assert a["source_count"] == 2
+    assert a["chunk_count"] > a["source_count"]
+    assert a["selection"]["eligible_sources"] == 3
+    assert all("team.md" not in source["path"] for source in a["sources"])
+    assert (tmp_path / "first/LICENSE").read_bytes() == LICENSE
+    for doc in a["documents"]:
+        content = (tmp_path / "first/docs" / doc["doc_id"]).read_bytes()
+        assert content == (tmp_path / "second/docs" / doc["doc_id"]).read_bytes()
+        assert importer.sha256(content) == doc["sha256"]
+        assert doc["source_url"].startswith(f"{importer.REPOSITORY}/-/blob/{REV}/")
+        assert doc["source_url"].encode() in content
+        assert doc["body_words"] <= importer.MAX_WORDS
+        assert doc["body_chars"] <= importer.MAX_CHARS
+        assert b"OMIT COMMENT" not in content and b"OMIT COMMAND" not in content
+    with pytest.raises(ValueError, match="already exists"):
+        importer.build_corpus(files, LICENSE, REV, tmp_path / "first", 2)
+
+
+def test_archive_rejects_wrong_commit_and_unsafe_paths(tmp_path):
+    path = tmp_path / "bad.tar.gz"
+    make_archive(path, {"handbook-other/incident.md": b"invalid"})
+    with pytest.raises(ValueError, match="pinned commit"):
+        importer.archive_sources(path, REV)
+    make_archive(path, {f"handbook-{REV}/../unsafe.md": b"invalid"})
+    with pytest.raises(ValueError, match="Unsafe path"):
+        importer.archive_sources(path, REV)
+
+
+def test_preview_validates_import_and_exposes_provenance(tmp_path, source_archive, monkeypatch, capsys):
+    archive, license_path = source_archive
+    output = tmp_path / "var/corpora/gitlab"
+    monkeypatch.setattr(sys, "argv", ["prepare_gitlab_corpus.py", "--archive", str(archive),
+                                     "--license-file", str(license_path), "--output-dir", str(output),
+                                     "--max-sources", "2"])
+    monkeypatch.setattr(importer, "download", lambda *a: pytest.fail("Offline import must not download"))
+    importer.main()
+    capsys.readouterr()
+    monkeypatch.setattr(demo, "ROOT", tmp_path)
+    corpus = demo.corpus_manifest("gitlab")
+    assert corpus["source_count"] == 2
+    assert corpus["source_snapshot"]["revision"] == REV
+    assert corpus["document_count"] == len(corpus["documents"])
+    monkeypatch.setattr(sys, "argv", ["real_llm_demo.py", "--corpus", "gitlab", "--inspect-corpus"])
+    monkeypatch.setattr(demo, "load_env_file", lambda *a: pytest.fail("Preview must not access the provider"))
+    demo.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["job_config"]["topic"] == demo.GITLAB_TOPIC
+    assert len(result["first_retrieval"]) == 4
+    assert all(d["source_url"].startswith(importer.REPOSITORY) for d in result["first_retrieval"])
+    (output / "docs" / corpus["documents"][0]["doc_id"]).write_text("altered", encoding="utf-8")
+    with pytest.raises(ValueError, match="provenance manifest"):
+        demo.corpus_manifest("gitlab")
