@@ -5,6 +5,7 @@ JSON results, so the report numbers are not transcribed by hand.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -39,9 +40,11 @@ def part1() -> str:
     out.append(f"Publication service over all Part 1 runs: {p['publish_requests']} publish requests "
                f"({p['requests_by_result']}), {p['logical_publications']} logical publications for "
                f"{p['jobs_with_publications']} jobs, {p['duplicate_logical_publications']} duplicates.")
-    out.append("")
-    out.append("Terminal reason of the exhausted-retries scenario: `"
-               + [s for s in d["summary"] if s["scenario"] == "transient_exhausted"][0]["terminal_reason_example"] + "`")
+    exhausted = [s for s in d["summary"] if s["scenario"] == "transient_exhausted"]
+    if exhausted:
+        out.append("")
+        out.append("Terminal reason of the exhausted-retries scenario: `"
+                   + exhausted[0]["terminal_reason_example"] + "`")
     return "\n".join(out)
 
 
@@ -113,6 +116,11 @@ def real() -> str | None:
 
 
 def main():
+    global R
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--results-dir", default=R, help="directory containing raw experiment results")
+    args = parser.parse_args()
+    R = args.results_dir
     for name, fn in (("part1_tables.md", part1), ("part2_tables.md", part2), ("real_llm_tables.md", real)):
         try:
             md = fn()

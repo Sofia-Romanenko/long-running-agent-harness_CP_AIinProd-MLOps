@@ -1,7 +1,7 @@
 """Part 1 experiments: worker crashes, lost acknowledgments, transient errors.
 
 Every scenario runs REPS times against real processes (API, publication
-service, worker). Results go to report/results/part1.json and a Markdown
+service, worker). Results go to report/results/reproduced/part1.json and a Markdown
 summary is printed.
 
     python scripts/part1_recovery.py [--reps 5]
@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import sqlite3
 import statistics
 import sys
@@ -19,10 +18,12 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness.llm import PRICES  # noqa: E402
-from harness.procs import ROOT, Stack  # noqa: E402
+from harness.procs import Stack  # noqa: E402
+from scripts.experiment_io import (DEFAULT_RESULTS_DIR, environment, experiment_env,
+                                   output_path, run_directory, write_result)  # noqa: E402
 
-ENV = {"HARNESS_LEASE_TTL_S": 4, "HARNESS_HEARTBEAT_S": 1, "HARNESS_RETRY_INITIAL_BACKOFF_S": 0.25,
-       "HARNESS_RETRY_MAX_ATTEMPTS": 4, "HARNESS_PUBLISH_TIMEOUT_S": 0.75, "PUBSVC_DROP_ACK_DELAY_S": 2}
+ENV = experiment_env({"HARNESS_LLM": "sim", "HARNESS_LEASE_TTL_S": 4, "HARNESS_HEARTBEAT_S": 1, "HARNESS_RETRY_INITIAL_BACKOFF_S": 0.25,
+       "HARNESS_RETRY_MAX_ATTEMPTS": 4, "HARNESS_PUBLISH_TIMEOUT_S": 0.75, "PUBSVC_DROP_ACK_DELAY_S": 2})
 PIN, POUT = PRICES["claude-opus-5-5"]
 
 SCENARIOS = {
@@ -161,13 +162,17 @@ def summarize(rows: list[dict]) -> list[dict]:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reps", type=int, default=5)
-    ap.add_argument("--only", nargs="*")
+    ap.add_argument("--only", nargs="*", choices=list(SCENARIOS))
+    ap.add_argument("--output-dir", default=DEFAULT_RESULTS_DIR)
     args = ap.parse_args()
-    run_dir = os.path.join(ROOT, "var", "part1")
-    shutil.rmtree(run_dir, ignore_errors=True)
-    s = Stack(run_dir, ENV).start(["w1"])
+    if args.reps <= 0:
+        ap.error("reps must be positive")
+    path = output_path(args.output_dir, "part1.json")
+    metadata = environment()
+    s = Stack(run_directory("part1"), ENV)
     rows = []
     try:
+        s.start(["w1"])
         for name, spec in SCENARIOS.items():
             if args.only and name not in args.only and name != "baseline":
                 continue
@@ -181,10 +186,8 @@ def main():
     finally:
         s.stop()
     summary = summarize(rows)
-    os.makedirs(os.path.join(ROOT, "report", "results"), exist_ok=True)
-    with open(os.path.join(ROOT, "report", "results", "part1.json"), "w") as f:
-        json.dump({"env": ENV, "reps": args.reps, "summary": summary, "pubsvc_stats": pstats, "runs": rows},
-                  f, indent=1)
+    write_result(path, {"environment": metadata, "env": ENV, "reps": args.reps,
+                        "summary": summary, "pubsvc_stats": pstats, "runs": rows})
     print(json.dumps(summary, indent=1))
     print("pubsvc:", pstats)
 

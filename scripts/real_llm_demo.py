@@ -14,13 +14,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness.config import load_env_file  # noqa: E402
-from harness.procs import ROOT, Stack  # noqa: E402
+from harness.procs import Stack  # noqa: E402
+from scripts.experiment_io import (DEFAULT_RESULTS_DIR, environment, experiment_env,
+                                   output_path, run_directory, write_result)  # noqa: E402
 
 TOPIC = "Q3 reliability review of the Lumen field-service platform"
 
@@ -36,13 +37,13 @@ def run_job(s: Stack, key: str, crash: bool) -> dict:
         s.wait_exit("w1", 300)
         print("worker crashed during the draft call; restarting", flush=True)
         s.start_worker("w1")
-    w = s.wait_status(jid, ["WAITING_EVENT", "FAILED"], 300)
+    w = s.wait_status(jid, ["WAITING_EVENT", "FAILED", "CANCELLED", "TIMED_OUT"], 300)
     if w["status"] != "WAITING_EVENT":
         return w
     print(f"--- draft for approval {w['waiting_approval_id']} ---\n{w['context']['draft']}\n", flush=True)
     s.event(jid, f"{key}-reject", "approval.rejected", approval_id=w["waiting_approval_id"],
             comment="Add a short 'Risks for Q4' section and keep it under 250 words.")
-    w2 = s.wait_status(jid, ["WAITING_EVENT", "FAILED"], 300)
+    w2 = s.wait_status(jid, ["WAITING_EVENT", "FAILED", "CANCELLED", "TIMED_OUT"], 300)
     if w2["status"] != "WAITING_EVENT":
         return w2
     print(f"--- revised draft ---\n{w2['context']['draft']}\n", flush=True)
@@ -75,29 +76,33 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--skip-crash", action="store_true")
+    ap.add_argument("--output-dir", default=DEFAULT_RESULTS_DIR)
     args = ap.parse_args()
+    path = output_path(args.output_dir, "real_llm.json")
+    metadata = environment()
     load_env_file()
     try:  # fail fast without credentials (free metadata call)
         import anthropic
         anthropic.Anthropic().models.retrieve(args.model)
     except Exception as e:
-        sys.exit(f"Anthropic API not reachable with the current credentials: {e}. "
-                 "Run `ant auth login` or set ANTHROPIC_API_KEY, then retry.")
-    run_dir = os.path.join(ROOT, "var", "real_llm")
-    shutil.rmtree(run_dir, ignore_errors=True)
-    s = Stack(run_dir, {"HARNESS_LLM": "anthropic", "HARNESS_LLM_MODEL": args.model,
-                        "HARNESS_RETRY_TIMEOUT_S": 180, "HARNESS_LEASE_TTL_S": 10}).start(["w1"])
-    out = {"model": args.model, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "runs": {}}
+        sys.exit(f"Anthropic model check failed ({type(e).__name__}). "
+                 "Check ANTHROPIC_API_KEY and model access, then retry.")
+    env = experiment_env({"HARNESS_LLM": "anthropic", "HARNESS_LLM_MODEL": args.model,
+                          "HARNESS_RETRY_TIMEOUT_S": 180, "HARNESS_LEASE_TTL_S": 10})
+    s = Stack(run_directory("real_llm"), env)
+    out = {"environment": metadata, "env": env, "model": args.model,
+           "started": time.strftime("%Y-%m-%d %H:%M:%S"), "runs": {}}
     try:
+        s.start(["w1"])
         out["runs"]["normal"] = summarize(run_job(s, "real-1", crash=False))
-        if not args.skip_crash:
+        if not args.skip_crash and out["runs"]["normal"]["status"] == "SUCCEEDED":
             out["runs"]["crash_during_draft"] = summarize(run_job(s, "real-2", crash=True))
+        elif not args.skip_crash:
+            print("Normal run did not succeed; skipping the paid crash run.", flush=True)
         out["pubsvc"] = s.pub.get("/stats").json()
     finally:
         s.stop()
-    os.makedirs(os.path.join(ROOT, "report", "results"), exist_ok=True)
-    with open(os.path.join(ROOT, "report", "results", "real_llm.json"), "w") as f:
-        json.dump(out, f, indent=1)
+    write_result(path, out)
     print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "calls"} for k, v in out["runs"].items()}, indent=1))
 
 

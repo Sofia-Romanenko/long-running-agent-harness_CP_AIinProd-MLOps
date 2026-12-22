@@ -415,11 +415,26 @@ model call.
 
 | Command | What it reproduces | Output |
 |---|---|---|
-| `python scripts/part1_recovery.py --reps 5` | crash between steps, crash during an LLM call, hard kill during a tool call (same-name restart and takeover by another worker), lost publication ack, crash after publishing before commit, transient errors recovered / exhausted | `report/results/part1.json` |
-| `python scripts/part2_lifecycle.py --n 30` | approval on time, approval missing (timeout), duplicate event delivery (sequential and concurrent), late events after cancel / timeout, races (approval vs cancel, cancel vs step completion, approval + cancel at the deadline), restart while waiting, cancellation stop time | `report/results/part2.json` |
+| `python scripts/part1_recovery.py --reps 5 --output-dir var/reproduced` | crash between steps, crash during an LLM call, hard kill during a tool call (same-name restart and takeover by another worker), lost publication ack, crash after publishing before commit, transient errors recovered / exhausted | `var/reproduced/part1.json` |
+| `python scripts/part2_lifecycle.py --n 30 --output-dir var/reproduced` | approval on time, approval missing (timeout), duplicate event delivery (sequential and concurrent), late events after cancel / timeout, races (approval vs cancel, cancel vs step completion, approval + cancel at the deadline), restart while waiting, cancellation stop time | `var/reproduced/part2.json` |
 | `python scripts/part3_load.py --seeds 1 2 3 --output-dir var/part3_reproduction` | 3-phase load (steady / burst / recovery), 3 tenants, 2 job classes, fair, uncapped FIFO, and capped FIFO with identical job streams | `var/part3_reproduction/*.json` |
 | `python scripts/analyze_part3.py --results-dir var/part3_reproduction` | tables and charts from the reproduced runs | `var/part3_reproduction/part3_tables.md`, `var/part3_reproduction/figures/*.png` |
-| `python scripts/real_llm_demo.py` | real-model run (needs credentials) | `report/results/real_llm.json` |
+| `python scripts/real_llm_demo.py --output-dir var/reproduced` | real-model run (needs credentials; billed by provider) | `var/reproduced/real_llm.json` |
+
+**Recovery, lifecycle and real-model reproduction.** The above commands
+create separate result files without replacing the historical measurements.
+Parts 1 and 2 explicitly use the simulator and do not call a paid model,
+even if a real-model key or configuration is already present in the shell.
+The real-model script uses Anthropic; provide `ANTHROPIC_API_KEY` via a local
+environment variable or git-ignored `.env`. Never commit credentials.
+All three scripts record the measured Git revision, OS, Python/SQLite and
+dependency versions, along with their effective harness settings (not the
+credential environment). They refuse to overwrite existing result files.
+Generate tables for a reproduced dataset with:
+
+```bash
+python scripts/report_tables.py --results-dir var/reproduced
+```
 
 **Controlled scheduling comparison.** `fair` and `fifo_capped` both have four
 global slots and a three-slot tenant cap; their comparison isolates scheduling.

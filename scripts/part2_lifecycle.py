@@ -9,7 +9,6 @@ import argparse
 import json
 import os
 import random
-import shutil
 import sqlite3
 import statistics
 import sys
@@ -18,10 +17,12 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness import models as m  # noqa: E402
-from harness.procs import ROOT, Stack  # noqa: E402
+from harness.procs import Stack  # noqa: E402
+from scripts.experiment_io import (DEFAULT_RESULTS_DIR, environment, experiment_env,
+                                   output_path, run_directory, write_result)  # noqa: E402
 
-ENV = {"HARNESS_LEASE_TTL_S": 4, "HARNESS_HEARTBEAT_S": 1, "HARNESS_SWEEP_S": 0.25,
-       "HARNESS_MAX_ACTIVE_STEPS": 8, "HARNESS_MAX_ACTIVE_PER_TENANT": 8}
+ENV = experiment_env({"HARNESS_LLM": "sim", "HARNESS_LEASE_TTL_S": 4, "HARNESS_HEARTBEAT_S": 1, "HARNESS_SWEEP_S": 0.25,
+       "HARNESS_MAX_ACTIVE_STEPS": 8, "HARNESS_MAX_ACTIVE_PER_TENANT": 8})
 TERMINAL = ("SUCCEEDED", "FAILED", "CANCELLED", "TIMED_OUT")
 
 
@@ -306,12 +307,16 @@ class Exp:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=30)
+    ap.add_argument("--output-dir", default=DEFAULT_RESULTS_DIR)
     args = ap.parse_args()
-    run_dir = os.path.join(ROOT, "var", "part2")
-    shutil.rmtree(run_dir, ignore_errors=True)
-    s = Stack(run_dir, ENV).start(["w1", "w2"])
+    if args.n <= 0:
+        ap.error("n must be positive")
+    path = output_path(args.output_dir, "part2.json")
+    metadata = environment()
+    s = Stack(run_directory("part2"), ENV)
     e = Exp(s, args.n)
     try:
+        s.start(["w1", "w2"])
         for name in ("approval_on_time", "approval_missing", "duplicates", "late_events", "races",
                      "restart_while_waiting", "cancel_stop_time"):
             t = time.time()
@@ -320,9 +325,7 @@ def main():
         e.global_metrics()
     finally:
         s.stop()
-    os.makedirs(os.path.join(ROOT, "report", "results"), exist_ok=True)
-    with open(os.path.join(ROOT, "report", "results", "part2.json"), "w") as f:
-        json.dump({"env": ENV, "n": args.n, "results": e.res}, f, indent=1)
+    write_result(path, {"environment": metadata, "env": ENV, "n": args.n, "results": e.res})
     print(json.dumps(e.res, indent=1))
 
 
