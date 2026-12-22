@@ -1,0 +1,140 @@
+{
+ "env": {
+  "HARNESS_LEASE_TTL_S": 4,
+  "HARNESS_HEARTBEAT_S": 1,
+  "HARNESS_SWEEP_S": 0.25,
+  "HARNESS_MAX_ACTIVE_STEPS": 8,
+  "HARNESS_MAX_ACTIVE_PER_TENANT": 8
+ },
+ "n": 30,
+ "results": {
+  "1_approval_on_time": {
+   "jobs": 30,
+   "succeeded": 30,
+   "event_to_transition": {
+    "n": 30,
+    "p50_ms": 0.89,
+    "p95_ms": 1.04,
+    "max_ms": 13.26
+   },
+   "event_to_next_step_started": {
+    "n": 30,
+    "p50_ms": 15.22,
+    "p95_ms": 36.84,
+    "max_ms": 43.96
+   }
+  },
+  "2_approval_missing_times_out": {
+   "jobs": 7,
+   "statuses": [
+    "TIMED_OUT"
+   ],
+   "deadline_to_TIMED_OUT": {
+    "n": 7,
+    "p50_ms": 44.5,
+    "p95_ms": 48.67,
+    "max_ms": 49.15
+   },
+   "reason_example": "deadline exceeded while WAITING_EVENT"
+  },
+  "3_duplicate_delivery": {
+   "jobs": 10,
+   "deliveries": 50,
+   "applied": 10,
+   "reported_duplicate": 40,
+   "approval_transitions": 10,
+   "logical_publications": 10
+  },
+  "4_late_events": {
+   "after_cancel": {
+    "n": 7,
+    "outcomes": [
+     "late"
+    ],
+    "final_statuses": [
+     "CANCELLED"
+    ]
+   },
+   "after_timeout": {
+    "n": 7,
+    "outcomes": [
+     "late"
+    ],
+    "final_statuses": [
+     "TIMED_OUT"
+    ]
+   }
+  },
+  "5_races": {
+   "approval_vs_cancel": {
+    "trials": 30,
+    "outcome_combinations": {
+     "approve=late | cancel=applied | first=rc | final=CANCELLED": 10,
+     "approve=applied | cancel=applied | first=ra | final=CANCELLED": 20
+    }
+   },
+   "cancel_vs_step_completion": {
+    "trials": 30,
+    "outcome_combinations": {
+     "cancel=applied | final=CANCELLED | draft_committed_before_cancel=False | steps_committed_after_cancel=0": 18,
+     "cancel=applied | final=CANCELLED | draft_committed_before_cancel=True | steps_committed_after_cancel=0": 12
+    }
+   },
+   "approval_vs_cancel_vs_deadline": {
+    "trials": 15,
+    "outcome_combinations": {
+     "approve=late | cancel=applied | final=CANCELLED": 4,
+     "approve=applied | cancel=late | final=TIMED_OUT": 9,
+     "approve=applied | cancel=applied | final=CANCELLED": 1,
+     "approve=applied | cancel=late | final=SUCCEEDED": 1
+    }
+   }
+  },
+  "6_restart_while_waiting": {
+   "jobs": 5,
+   "wait_state_deadline_and_approval_id_preserved": 5,
+   "succeeded_after_approval": 5,
+   "expired_during_downtime": {
+    "status": "TIMED_OUT",
+    "timed_out_after_restart_s": -0.845
+   }
+  },
+  "7_cancellation": {
+   "running_step_cancel_to_processing_stopped": {
+    "n": 30,
+    "p50_ms": 66.13,
+    "p95_ms": 251.94,
+    "max_ms": 258.43
+   },
+   "waiting_cancel_to_CANCELLED": {
+    "n": 5,
+    "p50_ms": 0.69,
+    "p95_ms": 0.84,
+    "max_ms": 0.85
+   }
+  },
+  "global": {
+   "jobs": 177,
+   "jobs_by_status": {
+    "CANCELLED": 107,
+    "SUCCEEDED": 46,
+    "TIMED_OUT": 24
+   },
+   "transitions": 724,
+   "invalid_transitions": 0,
+   "transitions_out_of_terminal_state": 0,
+   "jobs_with_more_than_one_terminal_transition": 0,
+   "step_results_committed_after_terminal": 0,
+   "late_step_results_discarded": 11,
+   "events_by_outcome": {
+    "applied": 183,
+    "late": 38
+   },
+   "duplicate_deliveries_absorbed": 40,
+   "succeeded_jobs": 46,
+   "logical_publications": 46,
+   "duplicate_logical_publications": 0,
+   "publication_for_every_succeeded_job": true
+  }
+ }
+}

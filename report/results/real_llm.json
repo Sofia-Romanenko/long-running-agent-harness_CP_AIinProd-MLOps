@@ -1,0 +1,308 @@
+{
+ "model": "claude-opus-5-5",
+ "started": "2026-12-22 18:45:56",
+ "runs": {
+  "normal": {
+   "job_id": "job_50542c77892c46e7",
+   "status": "SUCCEEDED",
+   "terminal_reason": "completed after 11 steps",
+   "completion_s": 46.61,
+   "steps": [
+    "001-retrieve",
+    "002-extract",
+    "003-draft",
+    "004-decide",
+    "005-retrieve",
+    "006-extract",
+    "007-draft",
+    "008-decide",
+    "009-revise",
+    "010-decide",
+    "011-publish"
+   ],
+   "decisions": [
+    {
+     "action": "call_tool",
+     "model_choice": "call_tool",
+     "override": null,
+     "reason": "The root cause of one of the two SEV-1 incidents is undocumented and source documents 02 and 05 are missing, so the remaining retrieval round should fill this gap before the draft goes for the required human approval."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Both retrieval rounds are used and policy requires human approval before publication, and the reviewer should check the closing note, which says the source note marked documents 02 and 05 as not provided even though the report uses them."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Both retrieval rounds are used, the draft is complete, and policy requires human approval before publication."
+    }
+   ],
+   "llm_calls": 8,
+   "llm_calls_not_committed": 0,
+   "input_tokens": 8917,
+   "output_tokens": 5061,
+   "cost_usd": 0.13689,
+   "calls": [
+    {
+     "step_key": "002-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 821,
+     "output_tokens": 791,
+     "cost_usd": 0.019104,
+     "duration_s": 6.48
+    },
+    {
+     "step_key": "003-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 885,
+     "output_tokens": 852,
+     "cost_usd": 0.02058,
+     "duration_s": 6.93
+    },
+    {
+     "step_key": "004-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1057,
+     "output_tokens": 188,
+     "cost_usd": 0.007988,
+     "duration_s": 2.42
+    },
+    {
+     "step_key": "006-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 438,
+     "output_tokens": 384,
+     "cost_usd": 0.009432,
+     "duration_s": 3.19
+    },
+    {
+     "step_key": "007-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 1268,
+     "output_tokens": 1066,
+     "cost_usd": 0.026392,
+     "duration_s": 8.67
+    },
+    {
+     "step_key": "008-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1222,
+     "output_tokens": 82,
+     "cost_usd": 0.006528,
+     "duration_s": 1.38
+    },
+    {
+     "step_key": "009-revise",
+     "attempt": 1,
+     "name": "revise",
+     "outcome": "ok",
+     "input_tokens": 2273,
+     "output_tokens": 1649,
+     "cost_usd": 0.042072,
+     "duration_s": 12.7
+    },
+    {
+     "step_key": "010-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 953,
+     "output_tokens": 49,
+     "cost_usd": 0.004792,
+     "duration_s": 0.99
+    }
+   ],
+   "attempts": [
+    "001-retrieve#1:ok",
+    "002-extract#1:ok",
+    "003-draft#1:ok",
+    "004-decide#1:ok",
+    "005-retrieve#1:ok",
+    "006-extract#1:ok",
+    "007-draft#1:ok",
+    "008-decide#1:ok",
+    "009-revise#1:ok",
+    "010-decide#1:ok",
+    "011-publish#1:ok"
+   ],
+   "publication_id": "pub_9f48c123ba8d"
+  },
+  "crash_during_draft": {
+   "job_id": "job_c61f9ab0a29c4012",
+   "status": "SUCCEEDED",
+   "terminal_reason": "completed after 11 steps",
+   "completion_s": 49.39,
+   "steps": [
+    "001-retrieve",
+    "002-extract",
+    "003-draft",
+    "004-decide",
+    "005-retrieve",
+    "006-extract",
+    "007-draft",
+    "008-decide",
+    "009-revise",
+    "010-decide",
+    "011-publish"
+   ],
+   "decisions": [
+    {
+     "action": "call_tool",
+     "model_choice": "call_tool",
+     "override": null,
+     "reason": "The draft is missing the cause of the longest SEV-1 incident, and one retrieval round remains to find that postmortem before seeking the required human approval."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Retrieval rounds are exhausted (2/2) and policy requires human approval before publication, so the complete draft should go to a reviewer."
+    },
+    {
+     "action": "request_approval",
+     "model_choice": "request_approval",
+     "override": null,
+     "reason": "Both retrieval rounds are used up and the draft looks complete, but policy requires a human to approve it before publication."
+    }
+   ],
+   "llm_calls": 9,
+   "llm_calls_not_committed": 1,
+   "input_tokens": 8934,
+   "output_tokens": 5088,
+   "cost_usd": 0.1375,
+   "calls": [
+    {
+     "step_key": "002-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 821,
+     "output_tokens": 807,
+     "cost_usd": 0.019424,
+     "duration_s": 6.67
+    },
+    {
+     "step_key": "003-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": null,
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "cost_usd": 0.0,
+     "duration_s": 0.0
+    },
+    {
+     "step_key": "003-draft",
+     "attempt": 2,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 901,
+     "output_tokens": 965,
+     "cost_usd": 0.022904,
+     "duration_s": 7.8
+    },
+    {
+     "step_key": "004-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1170,
+     "output_tokens": 161,
+     "cost_usd": 0.0079,
+     "duration_s": 1.95
+    },
+    {
+     "step_key": "006-extract",
+     "attempt": 1,
+     "name": "extract",
+     "outcome": "ok",
+     "input_tokens": 438,
+     "output_tokens": 407,
+     "cost_usd": 0.009892,
+     "duration_s": 3.39
+    },
+    {
+     "step_key": "007-draft",
+     "attempt": 1,
+     "name": "draft",
+     "outcome": "ok",
+     "input_tokens": 1307,
+     "output_tokens": 1037,
+     "cost_usd": 0.025968,
+     "duration_s": 7.92
+    },
+    {
+     "step_key": "008-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 1158,
+     "output_tokens": 63,
+     "cost_usd": 0.005892,
+     "duration_s": 1.12
+    },
+    {
+     "step_key": "009-revise",
+     "attempt": 1,
+     "name": "revise",
+     "outcome": "ok",
+     "input_tokens": 2248,
+     "output_tokens": 1594,
+     "cost_usd": 0.040872,
+     "duration_s": 12.81
+    },
+    {
+     "step_key": "010-decide",
+     "attempt": 1,
+     "name": "decide",
+     "outcome": "ok",
+     "input_tokens": 891,
+     "output_tokens": 54,
+     "cost_usd": 0.004644,
+     "duration_s": 0.98
+    }
+   ],
+   "attempts": [
+    "001-retrieve#1:ok",
+    "002-extract#1:ok",
+    "003-draft#1:lost",
+    "003-draft#2:ok",
+    "004-decide#1:ok",
+    "005-retrieve#1:ok",
+    "006-extract#1:ok",
+    "007-draft#1:ok",
+    "008-decide#1:ok",
+    "009-revise#1:ok",
+    "010-decide#1:ok",
+    "011-publish#1:ok"
+   ],
+   "publication_id": "pub_04e183f26cf9"
+  }
+ },
+ "pubsvc": {
+  "logical_publications": 2,
+  "jobs_with_publications": 2,
+  "duplicate_logical_publications": 0,
+  "publish_requests": 2,
+  "requests_by_result": {
+   "created": 2
+  },
+  "notifications": 5,
+  "notification_deliveries": 5
+ }
+}

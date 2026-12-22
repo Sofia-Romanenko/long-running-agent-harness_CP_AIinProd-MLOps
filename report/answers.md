@@ -1,0 +1,73 @@
+## Answers to the assignment questions
+
+**Where is job state stored?**
+In one SQLite database (`var/harness.db`, WAL mode, `synchronous=FULL`).
+`jobs` holds the status, the next step, retry/back-off timers, the deadline,
+the lease (owner, expiry, fencing epoch) and the agent's working context;
+`step_results` holds each committed step's output; `approvals`, `events`
+(inbox), `outbox`, `transitions` (audit), `attempts` and `calls` complete the
+picture. Workers keep nothing that is needed after a crash: an asyncio task
+and its in-flight call are the only volatile state. The external publication
+service keeps its own database (`var/pubsvc.db`).
+
+**What happens if a failure occurs between a state update and publication of
+the next event?**
+Inside the harness this window does not exist: "the next event" is a row in
+the same database (the job's `next_step` with `ready_at`, an approval request,
+an outbox message), written in the same transaction as the state update. A
+crash before `COMMIT` loses both, a crash after it keeps both. For messages
+that leave the system (`approval.requested`, `job.finished`) the transactional
+outbox is relayed at least once; a crash after delivery but before marking the
+row as published causes a redelivery that the receiver drops by `msg_id`. For
+the one external side effect inside a step (registering the publication) the
+window is "service committed, harness did not": we reproduced it twice (lost
+acknowledgment, crash after the call before the commit). The retry reuses the
+idempotency key, so the service returns the existing publication.
+
+**Which operations may be repeated, and how do you limit the consequences of
+retries?**
+Step bodies are at-least-once: a step whose worker died, whose lease expired
+or which failed transiently runs again. Consequences are limited by:
+persisting every committed step result (never re-run), idempotency keys on
+the only external side effect (`pub-<job_id>`), upserts for local side
+effects (the report), `event_id` / `msg_id` / `(tenant, Idempotency-Key)`
+uniqueness for events, notifications and job creation, fencing epochs that
+discard results of superseded attempts, bounded attempts per step (lost
+attempts count, so a step that always crashes its worker cannot loop
+forever), and step / token budgets per job. LLM calls that are repeated cost
+tokens; we measure that cost (Part 1) and do not claim exactly-once for it.
+
+**How do you resolve races between cancellation, deadline expiry, and
+completion?**
+All of them are transactions serialized by SQLite's write lock and each
+re-checks its preconditions, so the first committed transition wins and
+later ones become no-ops with an explicit outcome (`late`, `stale`,
+`rejected`, `discarded`). The deadline is compared with the commit time, so it
+wins over anything committed after `deadline_at` even if the sweeper has not
+run yet. The single exception is the publish commit phase: once `publish` is
+claimed, neither cancellation nor the deadline preempts it, which removes the
+need to compensate a publication. Part 2 scenario 5 shows the outcome
+distributions of 75 forced races; in all of them the final state matches the
+first committed transition and no terminal state changed.
+
+**What ensures fairness, and what happens during sustained overload?**
+Weighted fair queuing on tenant virtual time (service received / weight)
+decides which tenant gets the next free slot; a per-tenant concurrency cap
+keeps one tenant from occupying every slot; aging inside a tenant prevents
+priority starvation; an idle tenant re-enters at the current virtual time so
+it cannot bank credit. Under sustained overload the queues grow until
+admission control rejects new jobs with 429 (`max_queued_per_tenant` first
+hits the heavy tenant, `max_queued_jobs` hits everyone); admitted jobs whose
+deadline passes in the queue end as `TIMED_OUT`. Bounded queues keep waiting
+time bounded; the cost is rejected and expired work, which Part 3 counts.
+
+**Which guarantees come from your chosen infrastructure, and which do you
+implement in application code?**
+From SQLite: atomic, durable, serializable transactions (single writer), and
+uniqueness constraints. Everything else is application code: leases and
+redelivery, fencing, retry policies and error classification, durable timers
+(back-off, deadlines) and their sweeper, event deduplication and correlation,
+the race-resolution rule, the transactional outbox and its relay, idempotent
+job creation, admission control, concurrency limits, fair scheduling and
+aging, step and token budgets. The publication service's idempotency (its own
+unique key) is what makes the publication exactly-once across the boundary.

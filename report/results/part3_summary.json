@@ -1,0 +1,310 @@
+{
+ "fair": {
+  "runs": 3,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "jobs_submitted": 1324,
+  "jobs_succeeded": 914,
+  "wait_by_tenant_class": {
+   "A/short": {
+    "n": 252,
+    "wait_p50_s": 0.68,
+    "wait_p95_s": 25.75,
+    "wait_max_s": 29.52,
+    "wait_p95_per_seed": [
+     27.37,
+     23.94,
+     24.0
+    ],
+    "first_step_wait_p95_s": 7.41,
+    "latency_p50_s": 1.07,
+    "latency_p95_s": 26.17
+   },
+   "A/long": {
+    "n": 196,
+    "wait_p50_s": 13.37,
+    "wait_p95_s": 40.0,
+    "wait_max_s": 41.71,
+    "wait_p95_per_seed": [
+     40.41,
+     36.24,
+     39.98
+    ],
+    "first_step_wait_p95_s": 10.59,
+    "latency_p50_s": 16.75,
+    "latency_p95_s": 43.1
+   },
+   "B/short": {
+    "n": 162,
+    "wait_p50_s": 0.1,
+    "wait_p95_s": 4.3,
+    "wait_max_s": 6.32,
+    "wait_p95_per_seed": [
+     1.09,
+     2.87,
+     5.45
+    ],
+    "first_step_wait_p95_s": 0.96,
+    "latency_p50_s": 0.52,
+    "latency_p95_s": 4.7
+   },
+   "B/long": {
+    "n": 74,
+    "wait_p50_s": 0.36,
+    "wait_p95_s": 3.73,
+    "wait_max_s": 4.23,
+    "wait_p95_per_seed": [
+     1.4,
+     1.96,
+     3.91
+    ],
+    "first_step_wait_p95_s": 0.69,
+    "latency_p50_s": 3.54,
+    "latency_p95_s": 6.93
+   },
+   "C/short": {
+    "n": 155,
+    "wait_p50_s": 0.11,
+    "wait_p95_s": 2.71,
+    "wait_max_s": 7.17,
+    "wait_p95_per_seed": [
+     1.34,
+     1.15,
+     5.28
+    ],
+    "first_step_wait_p95_s": 0.86,
+    "latency_p50_s": 0.52,
+    "latency_p95_s": 3.09
+   },
+   "C/long": {
+    "n": 75,
+    "wait_p50_s": 0.17,
+    "wait_p95_s": 3.64,
+    "wait_max_s": 5.32,
+    "wait_p95_per_seed": [
+     2.64,
+     1.28,
+     4.71
+    ],
+    "first_step_wait_p95_s": 0.88,
+    "latency_p50_s": 3.45,
+    "latency_p95_s": 6.82
+   }
+  },
+  "per_tenant": {
+   "A": {
+    "submitted": 858,
+    "rejected_429": 252,
+    "timed_out": 158,
+    "timed_out_by_class": {
+     "short": 158,
+     "long": 0
+    },
+    "succeeded": 448,
+    "work_s": 774.1263077259064,
+    "work_s_contended": 300.21948194503784,
+    "work_share": 0.563,
+    "work_share_contended": 0.604
+   },
+   "B": {
+    "submitted": 236,
+    "rejected_429": 0,
+    "timed_out": 0,
+    "timed_out_by_class": {
+     "short": 0,
+     "long": 0
+    },
+    "succeeded": 236,
+    "work_s": 302.4787836074829,
+    "work_s_contended": 89.9409248828888,
+    "work_share": 0.22,
+    "work_share_contended": 0.181
+   },
+   "C": {
+    "submitted": 230,
+    "rejected_429": 0,
+    "timed_out": 0,
+    "timed_out_by_class": {
+     "short": 0,
+     "long": 0
+    },
+    "succeeded": 230,
+    "work_s": 298.8818004131317,
+    "work_s_contended": 106.89437794685364,
+    "work_share": 0.217,
+    "work_share_contended": 0.215
+   }
+  },
+  "throughput_jobs_s": {
+   "steady": 2.322,
+   "burst": 1.778,
+   "recovery": 1.844,
+   "overall": 2.01
+  },
+  "max_queue_wait_s": 41.71,
+  "max_oldest_queued_age_s": 15.71,
+  "max_runnable_queue": 85,
+  "concurrency_observed": {
+   "max_active_steps": 4,
+   "max_active_per_tenant": 3
+  },
+  "failed": 0
+ },
+ "fifo": {
+  "runs": 3,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "jobs_submitted": 1324,
+  "jobs_succeeded": 964,
+  "wait_by_tenant_class": {
+   "A/short": {
+    "n": 334,
+    "wait_p50_s": 3.31,
+    "wait_p95_s": 28.24,
+    "wait_max_s": 29.47,
+    "wait_p95_per_seed": [
+     26.89,
+     28.77,
+     25.85
+    ],
+    "first_step_wait_p95_s": 6.91,
+    "latency_p50_s": 3.72,
+    "latency_p95_s": 28.66
+   },
+   "A/long": {
+    "n": 216,
+    "wait_p50_s": 12.08,
+    "wait_p95_s": 33.65,
+    "wait_max_s": 36.13,
+    "wait_p95_per_seed": [
+     32.91,
+     29.55,
+     35.01
+    ],
+    "first_step_wait_p95_s": 7.57,
+    "latency_p50_s": 15.51,
+    "latency_p95_s": 36.72
+   },
+   "B/short": {
+    "n": 132,
+    "wait_p50_s": 0.39,
+    "wait_p95_s": 25.44,
+    "wait_max_s": 29.23,
+    "wait_p95_per_seed": [
+     23.29,
+     26.51,
+     21.12
+    ],
+    "first_step_wait_p95_s": 6.54,
+    "latency_p50_s": 0.8,
+    "latency_p95_s": 25.84
+   },
+   "B/long": {
+    "n": 74,
+    "wait_p50_s": 1.77,
+    "wait_p95_s": 34.29,
+    "wait_max_s": 35.42,
+    "wait_p95_per_seed": [
+     31.75,
+     21.69,
+     35.23
+    ],
+    "first_step_wait_p95_s": 6.54,
+    "latency_p50_s": 5.04,
+    "latency_p95_s": 37.53
+   },
+   "C/short": {
+    "n": 133,
+    "wait_p50_s": 1.19,
+    "wait_p95_s": 26.69,
+    "wait_max_s": 29.38,
+    "wait_p95_per_seed": [
+     25.55,
+     26.44,
+     27.46
+    ],
+    "first_step_wait_p95_s": 7.17,
+    "latency_p50_s": 1.55,
+    "latency_p95_s": 27.1
+   },
+   "C/long": {
+    "n": 75,
+    "wait_p50_s": 3.37,
+    "wait_p95_s": 33.26,
+    "wait_max_s": 36.45,
+    "wait_p95_per_seed": [
+     32.57,
+     29.29,
+     33.72
+    ],
+    "first_step_wait_p95_s": 6.91,
+    "latency_p50_s": 6.45,
+    "latency_p95_s": 36.32
+   }
+  },
+  "per_tenant": {
+   "A": {
+    "submitted": 858,
+    "rejected_429": 190,
+    "timed_out": 118,
+    "timed_out_by_class": {
+     "short": 118,
+     "long": 0
+    },
+    "succeeded": 550,
+    "work_s": 871.6127140522003,
+    "work_s_contended": 392.4501917362213,
+    "work_share": 0.592,
+    "work_share_contended": 0.749
+   },
+   "B": {
+    "submitted": 236,
+    "rejected_429": 0,
+    "timed_out": 30,
+    "timed_out_by_class": {
+     "short": 30,
+     "long": 0
+    },
+    "succeeded": 206,
+    "work_s": 301.39599418640137,
+    "work_s_contended": 58.43390607833862,
+    "work_share": 0.205,
+    "work_share_contended": 0.112
+   },
+   "C": {
+    "submitted": 230,
+    "rejected_429": 0,
+    "timed_out": 22,
+    "timed_out_by_class": {
+     "short": 22,
+     "long": 0
+    },
+    "succeeded": 208,
+    "work_s": 298.7270028591156,
+    "work_s_contended": 73.10791015625,
+    "work_share": 0.203,
+    "work_share_contended": 0.14
+   }
+  },
+  "throughput_jobs_s": {
+   "steady": 2.328,
+   "burst": 1.444,
+   "recovery": 2.283,
+   "overall": 2.12
+  },
+  "max_queue_wait_s": 36.45,
+  "max_oldest_queued_age_s": 9.24,
+  "max_runnable_queue": 115,
+  "concurrency_observed": {
+   "max_active_steps": 4,
+   "max_active_per_tenant": 4
+  },
+  "failed": 0
+ }
+}

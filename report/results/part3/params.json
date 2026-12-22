@@ -1,0 +1,70 @@
+{
+ "time_scale": 0.1,
+ "slots": 4,
+ "per_tenant_cap_fair": 3,
+ "capacity_jobs_s": 3.445305770887166,
+ "phases": [
+  [
+   "steady",
+   60,
+   0.7,
+   {
+    "A": 0.5,
+    "B": 0.25,
+    "C": 0.25
+   }
+  ],
+  [
+   "burst",
+   30,
+   2.0,
+   {
+    "A": 0.8,
+    "B": 0.1,
+    "C": 0.1
+   }
+  ],
+  [
+   "recovery",
+   60,
+   0.4,
+   {
+    "A": 0.5,
+    "B": 0.25,
+    "C": 0.25
+   }
+  ]
+ ],
+ "class_mix": {
+  "short": 0.7,
+  "long": 0.3
+ },
+ "deadline_s": {
+  "short": 30.0,
+  "long": 60.0
+ },
+ "env_common": {
+  "HARNESS_TIME_SCALE": 0.1,
+  "HARNESS_MAX_ACTIVE_STEPS": 4,
+  "HARNESS_MAX_QUEUED_JOBS": 120,
+  "HARNESS_MAX_QUEUED_PER_TENANT": 80,
+  "HARNESS_POLL_S": 0.01,
+  "HARNESS_LOG_LEVEL": "WARNING",
+  "HARNESS_AGING_S": 10
+ },
+ "policy_env": {
+  "fair": {
+   "HARNESS_POLICY": "fair",
+   "HARNESS_MAX_ACTIVE_PER_TENANT": 3
+  },
+  "fifo": {
+   "HARNESS_POLICY": "fifo",
+   "HARNESS_MAX_ACTIVE_PER_TENANT": 0
+  }
+ },
+ "seeds": [
+  1,
+  2,
+  3
+ ]
+}

@@ -1,0 +1,15 @@
+# runtime data, logs, local environment
+var/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+
+# editor / assistant tool files
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.cursor/
+.mcp.json
