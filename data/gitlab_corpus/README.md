@@ -33,7 +33,10 @@ python scripts/real_llm_demo.py --corpus gitlab --inspect-corpus
 ```
 
 The first command downloads the public, path-limited archive and license at the
-pinned commit. It chooses up to 120 substantive Markdown pages, preferring
+pinned commit. HTTPS verification remains enabled; the importer supplements
+Python's default trusted CA store with the pinned `certifi` bundle, including
+on macOS installations where Python's own certificate store is empty. It
+chooses up to 120 substantive Markdown pages, preferring
 reliability-related terms in relative paths and titles, with deterministic
 path ordering as a tie-breaker. Empty pages and redirect stubs are excluded.
 It removes front matter, HTML comments, fenced code blocks and image references,

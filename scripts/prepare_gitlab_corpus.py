@@ -10,12 +10,15 @@ import hashlib
 import json
 import re
 import shutil
+import ssl
 import sys
 import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
+
+import certifi
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,10 +44,17 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def trusted_tls_context() -> ssl.SSLContext:
+    """Keep normal TLS checks and supplement Python's possibly empty CA store."""
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
+    return context
+
+
 def download(url: str, dest: Path, limit: int) -> None:
     """Download only a bounded public response, without sending credentials."""
     req = Request(url, headers={"User-Agent": "long-running-agent-harness/1.0"})
-    with urlopen(req, timeout=90) as response, dest.open("wb") as f:
+    with urlopen(req, timeout=90, context=trusted_tls_context()) as response, dest.open("wb") as f:
         received = 0
         while chunk := response.read(64 * 1024):
             received += len(chunk)

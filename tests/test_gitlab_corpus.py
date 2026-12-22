@@ -1,6 +1,7 @@
 """Offline importer tests use invented fixture pages, never live provider calls."""
 import io
 import json
+import ssl
 import sys
 import tarfile
 from pathlib import Path
@@ -13,6 +14,13 @@ from scripts import real_llm_demo as demo
 
 REV = importer.DEFAULT_REVISION
 LICENSE = b"Copyright (c) Test Fixture\nPermission is hereby granted for this test fixture.\n"
+
+
+def test_importer_uses_trusted_ca_bundle_without_disabling_tls():
+    context = importer.trusted_tls_context()
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname
+    assert context.cert_store_stats()["x509_ca"] > 0
 
 
 def make_archive(path: Path, members: dict[str, bytes]) -> None:
