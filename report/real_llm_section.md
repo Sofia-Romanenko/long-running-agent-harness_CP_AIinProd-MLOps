@@ -38,3 +38,35 @@ per condition and variable model outputs and network latency, this is not
 evidence that a crash improves performance or reduces cost. The experiment
 demonstrates recovery and idempotent publication with a real provider,
 not a statistically robust performance comparison.
+
+### Supplementary experiment: expanded document corpus
+
+The original six Markdown documents (417 words) remain unchanged in
+`data/docs/`. The optional `data/docs_extended/` fixture contains 30
+documents (6,269 words): the byte-identical originals plus 24 labelled
+synthetic documents about the same operations scenario. Each new document
+contains 200–500 words. The extension adds detail on the existing incidents,
+capacity, controls and risks without claiming new observed production results.
+
+Use the following commands to inspect the corpus and run one additional
+provider-backed job, preserving the historical results:
+
+```bash
+python scripts/real_llm_demo.py --corpus extended --inspect-corpus
+python scripts/real_llm_demo.py --corpus extended --skip-crash --output-dir var/extended_corpus
+```
+
+The preview requires no API key. The second command requires locally
+configured Anthropic credentials and incurs provider charges. It keeps the
+default four documents per retrieval, maximum two retrieval rounds, 12-step
+budget and 40,000 confirmed-token budget. It records file hashes, the retrieved
+document IDs, model decisions, published report, completion time, confirmed
+input/output tokens, estimated cost and publication statistics. A separate
+run with `--docs-per-retrieval 6` may explore a larger prompt, but changes the
+retrieval configuration as well as the candidate collection.
+
+**Measurement status:** the extended corpus and experiment protocol are
+prepared; the new provider-backed measurement has not yet been performed.
+The earlier real-model and simulated measurements are unchanged. A single
+additional run illustrates the workflow, not a statistically robust comparison
+of model quality, latency or cost.

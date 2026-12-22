@@ -106,6 +106,23 @@ transactions on one disk.
 
 The agent prepares a report from the documents in [data/docs](data/docs).
 
+Two document collections are available:
+
+| Corpus | Location | Documents | Words | Purpose |
+|---|---|---:|---:|---|
+| Baseline | `data/docs/` | 6 | 417 | Original fixture; unchanged for previously published experiments |
+| Extended | `data/docs_extended/` | 30 | 6,269 | Six byte-identical baseline documents plus 24 explicitly labelled synthetic operations documents |
+
+The synthetic extension elaborates the same Lumen scenario with incident
+reviews, migration and certificate controls, operational risks, customer
+communication, capacity, and reporting requirements. It introduces no claim
+of newly measured production outcomes. The original fixture's provenance is
+not independently verified. These are test inputs, not a training dataset.
+The document tool ranks Markdown files by lexical term frequency, returns
+at most `docs_per_retrieval` documents (default 4), and excludes previously
+retrieved documents. The agent can choose up to two retrieval rounds; it does
+not send the whole collection to the model.
+
 ```
 retrieve ─► extract ─► draft ─► decide ──call_tool──────────► retrieve (new query)
  (tool)      (LLM)      (LLM)    (LLM)  ──request_approval──► WAITING_EVENT ─granted─► publish ─► SUCCEEDED
@@ -420,6 +437,8 @@ model call.
 | `python scripts/part3_load.py --seeds 1 2 3 --output-dir var/part3_reproduction` | 3-phase load (steady / burst / recovery), 3 tenants, 2 job classes, fair, uncapped FIFO, and capped FIFO with identical job streams | `var/part3_reproduction/*.json` |
 | `python scripts/analyze_part3.py --results-dir var/part3_reproduction` | tables and charts from the reproduced runs | `var/part3_reproduction/part3_tables.md`, `var/part3_reproduction/figures/*.png` |
 | `python scripts/real_llm_demo.py --output-dir var/reproduced` | real-model run (needs credentials; billed by provider) | `var/reproduced/real_llm.json` |
+| `python scripts/real_llm_demo.py --corpus extended --inspect-corpus` | preview the 30-document corpus manifest and first retrieval (no credentials or paid calls) | console |
+| `python scripts/real_llm_demo.py --corpus extended --skip-crash --output-dir var/extended_corpus` | additional real-model run with the expanded corpus and the same default retrieval limit | `var/extended_corpus/real_llm.json` |
 
 **Recovery, lifecycle and real-model reproduction.** The above commands
 create separate result files without replacing the historical measurements.
@@ -435,6 +454,18 @@ Generate tables for a reproduced dataset with:
 ```bash
 python scripts/report_tables.py --results-dir var/reproduced
 ```
+
+**Extended-corpus demonstration.** The extra experiment does not overwrite or
+pool the original six-document results. Keep the default four documents per
+retrieval to examine the effect of a larger candidate collection. To explore
+a larger prompt independently, use `--docs-per-retrieval 6` with another fresh
+output directory. Both configurations preserve the step and token budgets;
+the actual number of documents depends on the decisions made by the model.
+New real-model results record the corpus name, file-level SHA-256 hashes,
+word and document counts, retrieval settings, actual selected document IDs,
+the published report text on success, provider calls, confirmed token counts,
+estimated costs and publication statistics. These supplementary demonstrations
+are not a statistically controlled quality or performance benchmark.
 
 **Controlled scheduling comparison.** `fair` and `fifo_capped` both have four
 global slots and a three-slot tenant cap; their comparison isolates scheduling.
