@@ -227,7 +227,22 @@ cancelled once claimed, so no publication ever needs to be retracted.
 
 ### Setup
 
-`python scripts/part3_load.py --seeds 1 2 3` then `python scripts/analyze_part3.py`.
+The tables and figures in this section are the historical two-policy
+measurements from the Windows environment described above. They compare two
+configurations that differ in both scheduling and per-tenant concurrency.
+Consequently, they cannot establish the independent contribution of weighted
+fair scheduling. The updated runner adds a third configuration, capped FIFO
+(`fifo_capped`), with the same three-slot tenant cap as fair scheduling.
+The following commands run and analyze all three configurations on one machine:
+
+```bash
+python scripts/part3_load.py --seeds 1 2 3
+python scripts/analyze_part3.py
+```
+
+The new results will be saved in `report/results/part3_controlled/`.
+No measurements from this controlled comparison are claimed here until all
+nine runs have been completed. The historical data remains unchanged.
 
 | Parameter | Value |
 |---|---|
@@ -300,10 +315,9 @@ p95 of each seed is listed separately to show run-to-run spread.
   vs 118). All rejections in both policies hit only A: the per-tenant
   admission limit stops one tenant from filling the shared queue.
 * **Throughput costs about 5 %** (2.01 vs 2.12 completed jobs/s overall;
-  burst 1.78 vs 1.44, recovery 1.84 vs 2.28). The cause is the per-tenant cap,
+  burst 1.78 vs 1.44, recovery 1.84 vs 2.28). A plausible contributor is the per-tenant cap,
   visible in the slots chart: when only A has work (about 100-125 s) only 3
-  of 4 slots are busy. The cap is what guarantees B and C a free slot the
-  moment they submit; a work-conserving alternative (let A use the 4th slot
+  of 4 slots are busy. The cap prevents A alone from occupying all slots; a work-conserving alternative (let A use the 4th slot
   when no one else is waiting, preempting nothing) would recover most of the
   throughput but give back some of the latency guarantee, because a new
   B/C step could then wait for one of A's steps to finish.
@@ -342,8 +356,8 @@ Steps are not preempted. A short job that arrives when all slots run long
 steps waits for the first of those steps to finish: up to one long step
 (1 s here, 10 s nominal) even under the fair policy, plus the same wait
 again at each later step boundary if the slots are still busy. The per-tenant
-cap guarantees that one slot is held by a tenant other than A, which is why B
-and C's p95 stays at a few long-step durations rather than at A's backlog.
+cap prevents A from holding all four slots. Both the cap and the scheduling
+policy may contribute to the observed lower waits for B and C.
 Shorter steps (splitting long LLM calls, streaming) would make the policy
 finer-grained; preemption would require cancelling and repeating an LLM call,
 which costs tokens.

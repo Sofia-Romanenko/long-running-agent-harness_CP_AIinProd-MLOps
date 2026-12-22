@@ -2,7 +2,7 @@
 {{name}} placeholders with the generated tables in report/results/<name>.md
 and report/answers.md.
 
-    python scripts/report_tables.py && python scripts/analyze_part3.py && python scripts/build_report.py
+    python scripts/report_tables.py && python scripts/build_report.py
 """
 from __future__ import annotations
 

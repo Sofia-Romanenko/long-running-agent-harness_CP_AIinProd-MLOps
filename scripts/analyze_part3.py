@@ -4,23 +4,16 @@
 """
 from __future__ import annotations
 
+import argparse
 import glob
 import json
 import os
-import sys
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from harness.procs import ROOT  # noqa: E402
-
-RES = os.path.join(ROOT, "report", "results", "part3")
-FIG = os.path.join(ROOT, "report", "figures")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES = os.path.join(ROOT, "report", "results", "part3_controlled")
 TENANTS, CLASSES = ["A", "B", "C"], ["short", "long"]
-COLORS = {"fair": "#2a6fdb", "fifo": "#d9822b", "A": "#5b8def", "B": "#e3a33b", "C": "#3fb37f"}
+COLORS = {"fair": "#2a6fdb", "fifo": "#d9822b", "fifo_capped": "#8064a2",
+          "A": "#5b8def", "B": "#e3a33b", "C": "#3fb37f"}
 
 
 def pct(xs, p):
@@ -47,12 +40,31 @@ def max_overlap(intervals):
     return best
 
 
-def load():
-    params = json.load(open(os.path.join(RES, "params.json")))
-    runs = {}
-    for f in sorted(glob.glob(os.path.join(RES, "*-s*.json"))):
-        r = json.load(open(f))
-        runs.setdefault(r["policy"], []).append(r)
+def load(results_dir=RES):
+    with open(os.path.join(results_dir, "params.json"), encoding="utf-8") as f:
+        params = json.load(f)
+    policies = params.get("policies", list(params["policy_env"]))
+    seeds = params["seeds"]
+    expected = {f"{p}-s{seed}.json" for p in policies for seed in seeds}
+    present = {os.path.basename(f) for f in glob.glob(os.path.join(results_dir, "*-s*.json"))}
+    if expected != present:
+        raise ValueError(f"Run files mismatch: missing={sorted(expected - present)}, "
+                         f"unexpected={sorted(present - expected)}")
+    runs, streams = {}, {}
+    for policy in policies:
+        runs[policy] = []
+        for seed in seeds:
+            with open(os.path.join(results_dir, f"{policy}-s{seed}.json"), encoding="utf-8") as f:
+                r = json.load(f)
+            if (r["policy"], r["seed"], r.get("experiment_id")) != (
+                    policy, seed, params.get("experiment_id")):
+                raise ValueError(f"Run metadata mismatch: {policy}, seed {seed}")
+            stream = [tuple(x[k] for k in ("at", "phase", "tenant", "cls", "key"))
+                      for x in r["submitted"]]
+            if seed in streams and streams[seed] != stream:
+                raise ValueError(f"Input stream mismatch: {policy}, seed {seed}")
+            streams[seed] = stream
+            runs[policy].append(r)
     return params, runs
 
 
@@ -66,7 +78,9 @@ def phase_bounds(params):
 
 def analyze(params, runs):
     bounds = phase_bounds(params)
-    burst_start = bounds["burst"][0]
+    burst_start, burst_end = bounds["burst"]
+    contended_end = burst_end + (burst_end - burst_start) / 2
+    horizon = max(end for _, end in bounds.values())
     table = {}
     for policy, rs in runs.items():
         jobs = [j for r in rs for j in r["jobs"]]
@@ -100,7 +114,7 @@ def analyze(params, runs):
                 "succeeded": sum(j["status"] == "SUCCEEDED" for j in tj),
                 "work_s": sum(a["ended_at"] - a["started_at"] for a in att),
                 # work served while every tenant had a backlog (burst start .. +45 s)
-                "work_s_contended": sum(max(0, min(a["ended_at"], burst_start + 45) - max(a["started_at"], burst_start))
+                "work_s_contended": sum(max(0, min(a["ended_at"], contended_end) - max(a["started_at"], burst_start))
                                         for a in att),
             }
         tot = sum(v["work_s"] for v in per_tenant.values()) or 1
@@ -112,8 +126,10 @@ def analyze(params, runs):
         for ph, (a, b) in bounds.items():
             throughput[ph] = round(sum(1 for r in rs for j in r["jobs"] if j["status"] == "SUCCEEDED"
                                        and a <= j["finished_at"] < b) / (len(rs) * (b - a)), 3)
-        throughput["overall"] = round(len(done) / sum(max(j["finished_at"] for j in r["jobs"] if j["finished_at"])
-                                                     for r in rs), 3)
+        elapsed = sum(max(horizon if params.get("experiment_id") else 0,
+                          max((j["finished_at"] for j in r["jobs"] if j["finished_at"]), default=0))
+                      for r in rs)
+        throughput["overall"] = round(len(done) / elapsed, 3) if elapsed else 0
         conc = {"max_active_steps": max(max_overlap([(a["started_at"], a["ended_at"]) for a in r["attempts"] if a["ended_at"]]) for r in rs),
                 "max_active_per_tenant": max(max_overlap([(a["started_at"], a["ended_at"]) for a in r["attempts"]
                                                           if a["ended_at"] and a["tenant_id"] == t]) for r in rs for t in TENANTS)}
@@ -124,19 +140,25 @@ def analyze(params, runs):
             "wait_by_tenant_class": groups,
             "per_tenant": per_tenant,
             "throughput_jobs_s": throughput,
-            "max_queue_wait_s": r2(max(j["queue_wait_s"] or 0 for j in jobs)),
-            "max_oldest_queued_age_s": r2(max(sm["oldest_runnable_age_s"] for r in rs for sm in r["samples"])),
-            "max_runnable_queue": max(sm["runnable"] for r in rs for sm in r["samples"]),
+            "max_queue_wait_s": r2(max((j["queue_wait_s"] or 0 for j in jobs), default=0)),
+            "max_oldest_queued_age_s": r2(max((sm["oldest_runnable_age_s"] for r in rs for sm in r["samples"]), default=0)),
+            "max_runnable_queue": max((sm["runnable"] for r in rs for sm in r["samples"]), default=0),
             "concurrency_observed": conc,
             "failed": sum(j["status"] == "FAILED" for j in jobs),
         }
     return table
 
 
-def charts(params, runs):
-    os.makedirs(FIG, exist_ok=True)
+def charts(params, runs, fig_dir):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    os.makedirs(fig_dir, exist_ok=True)
+    policies = list(runs)
     bounds = phase_bounds(params)
-    seed = min(r["seed"] for r in runs["fair"])
+    seed = min(r["seed"] for r in runs[policies[0]])
     fig, axes = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
     for policy, rs in runs.items():
         r = [x for x in rs if x["seed"] == seed][0]
@@ -153,27 +175,30 @@ def charts(params, runs):
     axes[0].legend()
     fig.suptitle("Queue length and active steps over time")
     fig.tight_layout()
-    fig.savefig(os.path.join(FIG, "queue_active_over_time.png"), dpi=120)
+    fig.savefig(os.path.join(fig_dir, "queue_active_over_time.png"), dpi=120)
     plt.close(fig)
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.5), sharey=False)
     for i, c in enumerate(CLASSES):
         ax = axes[i]
         x = range(len(TENANTS))
-        for k, policy in enumerate(["fair", "fifo"]):
+        width = 0.8 / len(policies)
+        for k, policy in enumerate(policies):
             done = [j for r in runs[policy] for j in r["jobs"] if j["status"] == "SUCCEEDED" and j["job_class"] == c]
-            vals = [pct([j["queue_wait_s"] for j in done if j["tenant_id"] == t], .95) or 0 for t in TENANTS]
-            ax.bar([v + k * 0.38 for v in x], vals, width=0.38, label=policy, color=COLORS[policy])
-        ax.set_xticks([v + 0.19 for v in x], TENANTS)
+            vals = [pct([j["queue_wait_s"] for j in done if j["tenant_id"] == t], .95) for t in TENANTS]
+            offset = (k - (len(policies) - 1) / 2) * width
+            ax.bar([v + offset for v in x], [float("nan") if v is None else v for v in vals],
+                   width=width, label=policy, color=COLORS[policy])
+        ax.set_xticks(list(x), TENANTS)
         ax.set_title(f"{c} jobs: p95 queue wait (s)")
         ax.grid(axis="y", alpha=.3)
         ax.legend()
     fig.tight_layout()
-    fig.savefig(os.path.join(FIG, "p95_wait_by_tenant_class.png"), dpi=120)
+    fig.savefig(os.path.join(fig_dir, "p95_wait_by_tenant_class.png"), dpi=120)
     plt.close(fig)
 
-    fig, axes = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
-    for ax, policy in zip(axes, ["fair", "fifo"]):
+    fig, axes = plt.subplots(len(policies), 1, figsize=(10, 3 * len(policies)), sharex=True, squeeze=False)
+    for ax, policy in zip(axes[:, 0], policies):
         r = [x for x in runs[policy] if x["seed"] == seed][0]
         t = [s["t"] for s in r["samples"]]
         ys = [[s["active_by_tenant"].get(tn, 0) for s in r["samples"]] for tn in TENANTS]
@@ -182,10 +207,10 @@ def charts(params, runs):
         ax.axvspan(a, b, color="#888", alpha=0.15, lw=0)
         ax.set_ylabel(f"{policy}: active steps")
         ax.legend(loc="upper right")
-    axes[1].set_xlabel(f"seconds since start (seed {seed})")
+    axes[-1, 0].set_xlabel(f"seconds since start (seed {seed})")
     fig.suptitle("Execution slots by tenant")
     fig.tight_layout()
-    fig.savefig(os.path.join(FIG, "slots_by_tenant.png"), dpi=120)
+    fig.savefig(os.path.join(fig_dir, "slots_by_tenant.png"), dpi=120)
     plt.close(fig)
 
 
@@ -195,14 +220,14 @@ def markdown(table) -> str:
     out.append("|---|---|---:|---:|---:|---|---:|---:|")
     for t in TENANTS:
         for c in CLASSES:
-            for p in ("fair", "fifo"):
+            for p in table:
                 g = table[p]["wait_by_tenant_class"][f"{t}/{c}"]
                 out.append(f"| {t}/{c} | {p} | {g['n']} | {g['wait_p50_s']} | {g['wait_p95_s']} | "
                            f"{', '.join(map(str, g['wait_p95_per_seed']))} | {g['wait_max_s']} | {g['latency_p95_s']} |")
     out.append("")
     out.append("| Policy | Tenant | submitted | rejected (429) | timed out (short/long) | succeeded | work share (all) | work share (contended window) |")
     out.append("|---|---|---:|---:|---|---:|---:|---:|")
-    for p in ("fair", "fifo"):
+    for p in table:
         for t in TENANTS:
             v = table[p]["per_tenant"][t]
             out.append(f"| {p} | {t} | {v['submitted']} | {v['rejected_429']} | {v['timed_out']} "
@@ -211,23 +236,33 @@ def markdown(table) -> str:
     out.append("")
     out.append("| Policy | throughput steady | burst | recovery | overall (jobs/s) | max queue wait (s) | max oldest-queued age (s) | max runnable queue | max active steps | max active per tenant |")
     out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    for p in ("fair", "fifo"):
+    for p in table:
         v = table[p]
         th = v["throughput_jobs_s"]
         out.append(f"| {p} | {th['steady']} | {th['burst']} | {th['recovery']} | {th['overall']} | "
                    f"{v['max_queue_wait_s']} | {v['max_oldest_queued_age_s']} | {v['max_runnable_queue']} | "
                    f"{v['concurrency_observed']['max_active_steps']} | {v['concurrency_observed']['max_active_per_tenant']} |")
+    if {"fair", "fifo", "fifo_capped"}.issubset(table):
+        out.extend(["", "Fair vs. fifo_capped compares scheduling under identical limits. "
+                    "FIFO vs. fifo_capped compares the effect of the tenant limit. "
+                    "Wait percentiles describe successful jobs only; compare rejection and timeout counts as well."])
     return "\n".join(out)
 
 
 def main():
-    params, runs = load()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--results-dir", default=RES, help="directory with the experiment manifest and raw runs")
+    parser.add_argument("--output-dir", help="destination for tables and figures; defaults to results directory")
+    args = parser.parse_args()
+    params, runs = load(args.results_dir)
     table = analyze(params, runs)
-    charts(params, runs)
-    with open(os.path.join(ROOT, "report", "results", "part3_summary.json"), "w") as f:
+    out_dir = args.output_dir or args.results_dir
+    os.makedirs(out_dir, exist_ok=True)
+    charts(params, runs, os.path.join(out_dir, "figures"))
+    with open(os.path.join(out_dir, "part3_summary.json"), "w", encoding="utf-8") as f:
         json.dump(table, f, indent=1)
     md = markdown(table)
-    with open(os.path.join(ROOT, "report", "results", "part3_tables.md"), "w") as f:
+    with open(os.path.join(out_dir, "part3_tables.md"), "w", encoding="utf-8") as f:
         f.write(md + "\n")
     print(md)
 

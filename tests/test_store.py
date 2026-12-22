@@ -438,3 +438,13 @@ def test_aging_lets_low_priority_job_overtake(conn, cfg):
     time.sleep(0.35)
     mk(conn, cfg, "new", priority=2)
     assert store.claim_next(conn, cfg, "w/1", MAXA).job_id == old["job_id"]
+
+
+def test_fifo_with_cap_skips_saturated_tenant(conn, cfg):
+    cfg.policy, cfg.max_active_per_tenant = "fifo", 3
+    for i in range(6):
+        mk(conn, cfg, f"h{i}", tenant="heavy")
+    mk(conn, cfg, "l0", tenant="light")
+    tenants = [store.claim_next(conn, cfg, "w/1", MAXA).tenant_id for _ in range(4)]
+    assert tenants == ["heavy", "heavy", "heavy", "light"]
+    assert store.claim_next(conn, cfg, "w/1", MAXA) is None

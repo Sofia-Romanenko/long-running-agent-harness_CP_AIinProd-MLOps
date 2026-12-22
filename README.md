@@ -339,7 +339,9 @@ conflicting action observes the new state and becomes a no-op (`late`,
   (aging, 10 s per priority level) then FIFO, so low-priority jobs cannot
   starve.
 * **FIFO baseline** (`policy=fifo`): one shared queue ordered by the time a
-  step became runnable; same global slots; no per-tenant cap.
+  step became runnable; same global slots. The historical baseline has no
+  per-tenant cap. The controlled experiment also includes `fifo_capped`,
+  which uses the FIFO scheduler with the same per-tenant cap as fair scheduling.
 * Scheduling happens only at step boundaries; running steps are never
   preempted (see the report for the consequences for short jobs).
 
@@ -415,9 +417,30 @@ model call.
 |---|---|---|
 | `python scripts/part1_recovery.py --reps 5` | crash between steps, crash during an LLM call, hard kill during a tool call (same-name restart and takeover by another worker), lost publication ack, crash after publishing before commit, transient errors recovered / exhausted | `report/results/part1.json` |
 | `python scripts/part2_lifecycle.py --n 30` | approval on time, approval missing (timeout), duplicate event delivery (sequential and concurrent), late events after cancel / timeout, races (approval vs cancel, cancel vs step completion, approval + cancel at the deadline), restart while waiting, cancellation stop time | `report/results/part2.json` |
-| `python scripts/part3_load.py --seeds 1 2 3` | 3-phase load (steady / burst / recovery), 3 tenants, 2 job classes, fair vs FIFO with identical job streams | `report/results/part3/*.json` |
-| `python scripts/analyze_part3.py` | tables and charts from the load runs | `report/results/part3_tables.md`, `report/figures/*.png` |
+| `python scripts/part3_load.py --seeds 1 2 3` | 3-phase load (steady / burst / recovery), 3 tenants, 2 job classes, fair, uncapped FIFO, and capped FIFO with identical job streams | `report/results/part3_controlled/*.json` |
+| `python scripts/analyze_part3.py` | tables and charts from all controlled load runs | `report/results/part3_controlled/part3_tables.md`, `report/results/part3_controlled/figures/*.png` |
 | `python scripts/real_llm_demo.py` | real-model run (needs credentials) | `report/results/real_llm.json` |
+
+**Controlled scheduling comparison.** `fair` and `fifo_capped` both have four
+global slots and a three-slot tenant cap; their comparison isolates scheduling.
+Comparing `fifo` (uncapped) with `fifo_capped` isolates the effect of the tenant
+cap. Run all three policies on the same machine, using the same seeds and
+environment. The default experiment uses the simulator (no API key or billing)
+and takes at least 22.5 minutes for nine 150-second runs, plus startup and drain.
+An interrupted run can be resumed with the same command and unchanged manifest;
+use `--output-dir` to start a new experiment after changing parameters or code.
+
+For a short smoke test that does not overwrite the full experiment:
+
+```bash
+python scripts/part3_load.py --seeds 1 --phase-scale 0.05 --output-dir var/part3_smoke
+python scripts/analyze_part3.py --results-dir var/part3_smoke
+```
+
+The existing report and `report/results/part3/` contain historical two-policy
+measurements. The new controlled results are stored separately and must not be
+combined with those measurements. The analyzer rejects missing runs and
+mismatched manifests or input streams.
 
 Each script starts its own processes on free ports with an isolated run
 directory under `var/`, so they need nothing running beforehand.
