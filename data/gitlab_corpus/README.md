@@ -8,7 +8,10 @@ repository. No credentials or paid service are necessary for the import.
 ## Source and provenance
 
 - Official repository: <https://gitlab.com/gitlab-com/content-sites/handbook>
-- Pinned commit: [`99c8c5dcd62fd4b8b026883bc2d73dbec738e0b1`](https://gitlab.com/gitlab-com/content-sites/handbook/-/tree/99c8c5dcd62fd4b8b026883bc2d73dbec738e0b1)
+- GitLab project ID: `42817607`
+- Revision: resolve the public `main` branch to an exact commit on the first
+  import; the full SHA is stored in the manifest. Pass `--revision <full-sha>`
+  to reproduce that snapshot.
 - Scope: `content/handbook/engineering/infrastructure-platforms`
 - License: the importer retrieves the exact upstream `LICENSE` at the pinned
   commit and preserves its copyright notice beside the local excerpts. The
@@ -32,11 +35,15 @@ python scripts/prepare_gitlab_corpus.py
 python scripts/real_llm_demo.py --corpus gitlab --inspect-corpus
 ```
 
-The first command downloads the public, path-limited archive and license at the
-pinned commit. HTTPS verification remains enabled; the importer supplements
-Python's default trusted CA store with the pinned `certifi` bundle, including
-on macOS installations where Python's own certificate store is empty. It
-chooses up to 120 substantive Markdown pages, preferring
+The first command resolves the commit and downloads the public, path-limited
+archive and license by numeric GitLab project ID. If the public API is
+unavailable, it uses a shallow Git fetch and sparse checkout of the Markdown
+files and license (Git must be installed; this may take a few minutes). Once
+a commit is resolved, both routes use that exact SHA. HTTPS verification
+remains enabled; the importer supplements Python's default trusted CA store
+with the pinned `certifi` bundle, including on macOS installations where
+Python's own certificate store is empty. It chooses up to 120 substantive
+Markdown pages, preferring
 reliability-related terms in relative paths and titles, with deterministic
 path ordering as a tie-breaker. Empty pages and redirect stubs are excluded.
 It removes front matter, HTML comments, fenced code blocks and image references,
@@ -51,8 +58,8 @@ making any API calls. The actual count depends on the available pages in the
 snapshot; the target of 120 pages is not a measured count until import succeeds.
 
 To inspect an already downloaded official archive without network access, pass
-`--archive path/to/handbook.tar.gz --license-file path/to/LICENSE` using the
-same pinned commit. The importer reads archive members without extracting
+`--archive path/to/handbook.tar.gz --license-file path/to/LICENSE
+--revision <full-sha>` using the exact commit recorded in the manifest. The importer reads archive members without extracting
 arbitrary paths. It refuses to overwrite an existing output directory.
 
 The original six- and thirty-document fixtures remain unchanged.

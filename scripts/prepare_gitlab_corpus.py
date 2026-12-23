@@ -8,9 +8,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import ssl
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -23,10 +25,11 @@ import certifi
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "https://gitlab.com/gitlab-com/content-sites/handbook"
-PROJECT = "gitlab-com/content-sites/handbook"
-API = "https://gitlab.com/api/v4/projects/" + quote(PROJECT, safe="")
-# A concrete revision of the official public Handbook, not a moving branch.
-DEFAULT_REVISION = "99c8c5dcd62fd4b8b026883bc2d73dbec738e0b1"
+# Numeric project ID from the official GitLab project page; avoids encoded-path routing.
+PROJECT_ID = 42817607
+API = f"https://gitlab.com/api/v4/projects/{PROJECT_ID}"
+DEFAULT_REVISION = "main"  # resolved to a full commit before reading any documents
+COMMIT_PATTERN = r"[0-9a-f]{40}"
 SCOPE = "content/handbook/engineering/infrastructure-platforms"
 DEFAULT_OUTPUT = ROOT / "var/corpora/gitlab"
 DEFAULT_MAX_SOURCES = 120
@@ -61,6 +64,102 @@ def download(url: str, dest: Path, limit: int) -> None:
             if received > limit:
                 raise ValueError(f"Download exceeds the {limit}-byte limit")
             f.write(chunk)
+
+
+def download_artifact(label: str, url: str, dest: Path, limit: int) -> None:
+    try:
+        download(url, dest, limit)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{label}: {exc}") from exc
+
+
+def resolve_revision(ref: str, tmp: Path) -> str:
+    """Resolve the default branch once; keep explicit commit requests exact."""
+    if re.fullmatch(COMMIT_PATTERN, ref):
+        return ref
+    metadata = tmp / "commit.json"
+    download_artifact("GitLab commit lookup", f"{API}/repository/commits/{quote(ref, safe='')}",
+                      metadata, 256 * 1024)
+    payload = json.loads(metadata.read_text(encoding="utf-8"))
+    revision = payload.get("id") if isinstance(payload, dict) else None
+    if not isinstance(revision, str) or not re.fullmatch(COMMIT_PATTERN, revision):
+        raise ValueError("GitLab commit lookup returned no full commit SHA")
+    return revision
+
+
+def git_command(repo: Path, *args: str, timeout: int = 300) -> str:
+    """Run non-interactive Git over verified HTTPS (no access token required)."""
+    env = os.environ.copy()
+    env.pop("GIT_SSL_NO_VERIFY", None)
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="", GIT_LFS_SKIP_SMUDGE="1")
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), "-c", "credential.helper=", "-c", "core.askPass=",
+             "-c", "http.sslVerify=true", *args],
+            env=env, capture_output=True, text=True, timeout=timeout, check=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.strip() or f"exit status {exc.returncode}"
+        raise ValueError(f"Git {args[0]} failed: {detail}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"Git {args[0]} timed out after {timeout} seconds") from exc
+    return result.stdout.strip()
+
+
+def git_sources(tmp: Path, ref: str) -> tuple[dict[str, bytes], bytes, str]:
+    """Fallback independent of the archive API, using a shallow sparse fetch."""
+    repo = tmp / "checkout"
+    repo.mkdir()
+    git_command(repo, "init", "--quiet")
+    git_command(repo, "remote", "add", "origin", REPOSITORY + ".git")
+    git_command(repo, "config", "remote.origin.promisor", "true")
+    git_command(repo, "config", "remote.origin.partialclonefilter", "blob:none")
+    git_command(repo, "config", "core.autocrlf", "false")
+    target = "refs/heads/main" if ref == DEFAULT_REVISION else ref
+    print(f"Fetching Handbook via Git ({ref[:12]}); this may take a few minutes...", flush=True)
+    git_command(repo, "fetch", "--depth=1", "--no-tags", "--filter=blob:none", "origin", target)
+    revision = git_command(repo, "rev-parse", "FETCH_HEAD")
+    if not re.fullmatch(COMMIT_PATTERN, revision) or (ref != DEFAULT_REVISION and revision != ref):
+        raise ValueError("Git fetch did not return the requested commit")
+    git_command(repo, "sparse-checkout", "set", "--no-cone", "/LICENSE", f"/{SCOPE}/**/*.md")
+    git_command(repo, "checkout", "--detach", revision)
+    scope = repo / SCOPE
+    license_file = repo / "LICENSE"
+    if not scope.is_dir() or scope.resolve() != repo.resolve() / SCOPE:
+        raise ValueError(f"GitLab snapshot has no expected directory: {SCOPE}")
+    if not license_file.is_file() or license_file.is_symlink() or license_file.stat().st_size > 64 * 1024:
+        raise ValueError("GitLab snapshot has no eligible repository LICENSE")
+    files = {}
+    for path in scope.rglob("*.md"):
+        if (path.is_file() and not path.is_symlink()
+                and path.resolve().is_relative_to(scope.resolve()) and path.stat().st_size <= MAX_SOURCE_BYTES):
+            files[path.relative_to(repo).as_posix()] = path.read_bytes()
+    if not files:
+        raise ValueError("No eligible Markdown sources found in Git checkout")
+    return files, license_file.read_bytes(), revision
+
+
+def online_sources(tmp: Path, ref: str) -> tuple[dict[str, bytes], bytes, str]:
+    """Prefer a bounded archive; use Git if the public API is unavailable."""
+    selected_ref = ref
+    try:
+        revision = resolve_revision(ref, tmp)
+        selected_ref = revision  # any fallback must use exactly this snapshot
+        archive = tmp / "source.tar.gz"
+        license_file = tmp / "LICENSE"
+        query = urlencode({"sha": revision, "path": SCOPE, "include_lfs_blobs": "false"})
+        print(f"Downloading public Handbook snapshot {revision}...", flush=True)
+        download_artifact("GitLab scoped archive", f"{API}/repository/archive.tar.gz?{query}",
+                          archive, MAX_ARCHIVE_BYTES)
+        download_artifact("GitLab LICENSE", f"{API}/repository/files/LICENSE/raw?{urlencode({'ref': revision})}",
+                          license_file, 64 * 1024)
+        return archive_sources(archive, revision), license_file.read_bytes(), revision
+    except (OSError, ValueError, tarfile.TarError) as exc:
+        print(f"Public archive import unavailable: {exc}. Trying Git instead.", flush=True)
+        try:
+            return git_sources(tmp, selected_ref)
+        except (OSError, ValueError) as fallback_exc:
+            raise ValueError(f"Archive route failed ({exc}); Git route failed ({fallback_exc})") from fallback_exc
 
 
 def normalized_markdown(raw: str, path: str) -> tuple[str, str]:
@@ -231,36 +330,37 @@ def build_corpus(files: dict[str, bytes], license_bytes: bytes, revision: str,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--revision", default=DEFAULT_REVISION, help="full GitLab Handbook commit SHA")
+    parser.add_argument("--revision", default=DEFAULT_REVISION, help="full commit SHA, or main (resolved once and recorded)")
     parser.add_argument("--max-sources", type=int, default=DEFAULT_MAX_SOURCES)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--archive", type=Path, help="use a previously downloaded official .tar.gz archive")
     parser.add_argument("--license-file", type=Path, help="exact LICENSE from that same commit (with --archive)")
     args = parser.parse_args()
-    if not re.fullmatch(r"[0-9a-f]{40}", args.revision):
-        parser.error("--revision must be a full lowercase 40-character commit SHA")
+    if args.revision != DEFAULT_REVISION and not re.fullmatch(COMMIT_PATTERN, args.revision):
+        parser.error("--revision must be main or a full lowercase 40-character commit SHA")
     if not 1 <= args.max_sources <= 200:
         parser.error("--max-sources must be between 1 and 200")
     if bool(args.archive) != bool(args.license_file):
         parser.error("--archive and --license-file must be supplied together")
+    if args.archive and args.revision == DEFAULT_REVISION:
+        parser.error("Offline import requires --revision with the exact full commit SHA")
     if args.output_dir.exists():
         parser.error(f"Output already exists: {args.output_dir}. Use a fresh directory.")
     try:
         with tempfile.TemporaryDirectory(prefix="gitlab-handbook-") as temp:
             tmp = Path(temp)
-            archive = args.archive or tmp / "source.tar.gz"
-            license_file = args.license_file or tmp / "LICENSE"
-            if not args.archive:
-                query = urlencode({"sha": args.revision, "path": SCOPE, "include_lfs_blobs": "false"})
-                print(f"Downloading public Handbook snapshot {args.revision[:12]}...", flush=True)
-                download(f"{API}/repository/archive.tar.gz?{query}", archive, MAX_ARCHIVE_BYTES)
-                download(f"{API}/repository/files/LICENSE/raw?{urlencode({'ref': args.revision})}", license_file, 64 * 1024)
-            manifest = build_corpus(archive_sources(archive, args.revision), license_file.read_bytes(),
-                                    args.revision, args.output_dir, args.max_sources)
+            if args.archive:
+                revision = args.revision
+                files = archive_sources(args.archive, revision)
+                license_bytes = args.license_file.read_bytes()
+            else:
+                files, license_bytes, revision = online_sources(tmp, args.revision)
+            manifest = build_corpus(files, license_bytes, revision, args.output_dir, args.max_sources)
     except (OSError, ValueError, tarfile.TarError) as exc:
         sys.exit(f"GitLab corpus import failed: {exc}. No partial corpus was published.")
     print(f"Prepared {manifest['source_count']} source pages, {manifest['chunk_count']} chunks, "
           f"{manifest['body_word_count']:,} body words in {args.output_dir}")
+    print(f"Revision: {manifest['revision']}")
     print(f"Manifest: {args.output_dir / 'manifest.json'}")
 
 

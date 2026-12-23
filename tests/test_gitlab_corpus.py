@@ -2,6 +2,7 @@
 import io
 import json
 import ssl
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -12,7 +13,7 @@ from scripts import prepare_gitlab_corpus as importer
 from scripts import real_llm_demo as demo
 
 
-REV = importer.DEFAULT_REVISION
+REV = "a" * 40
 LICENSE = b"Copyright (c) Test Fixture\nPermission is hereby granted for this test fixture.\n"
 
 
@@ -90,7 +91,7 @@ def test_preview_validates_import_and_exposes_provenance(tmp_path, source_archiv
     archive, license_path = source_archive
     output = tmp_path / "var/corpora/gitlab"
     monkeypatch.setattr(sys, "argv", ["prepare_gitlab_corpus.py", "--archive", str(archive),
-                                     "--license-file", str(license_path), "--output-dir", str(output),
+                                     "--license-file", str(license_path), "--revision", REV, "--output-dir", str(output),
                                      "--max-sources", "2"])
     monkeypatch.setattr(importer, "download", lambda *a: pytest.fail("Offline import must not download"))
     importer.main()
@@ -110,3 +111,91 @@ def test_preview_validates_import_and_exposes_provenance(tmp_path, source_archiv
     (output / "docs" / corpus["documents"][0]["doc_id"]).write_text("altered", encoding="utf-8")
     with pytest.raises(ValueError, match="provenance manifest"):
         demo.corpus_manifest("gitlab")
+
+
+def test_online_resolves_main_then_uses_exact_commit(tmp_path, source_archive, monkeypatch):
+    archive, license_path = source_archive
+    calls = []
+
+    def fixture_download(url, dest, limit):
+        calls.append(url)
+        assert f"/projects/{importer.PROJECT_ID}/" in url
+        if url.endswith("/repository/commits/main"):
+            dest.write_text(json.dumps({"id": REV}))
+        elif "/repository/archive.tar.gz?" in url:
+            assert f"sha={REV}" in url
+            dest.write_bytes(archive.read_bytes())
+        elif "/repository/files/LICENSE/raw?" in url:
+            assert f"ref={REV}" in url
+            dest.write_bytes(license_path.read_bytes())
+        else:
+            pytest.fail(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(importer, "download", fixture_download)
+    files, license_bytes, revision = importer.online_sources(tmp_path, "main")
+    assert revision == REV
+    assert len(files) == 4 and license_bytes == LICENSE
+    assert len(calls) == 3
+
+
+def test_archive_404_falls_back_to_same_exact_commit(tmp_path, monkeypatch):
+    from urllib.error import HTTPError
+
+    def missing_archive(url, dest, limit):
+        if url.endswith("/repository/commits/main"):
+            dest.write_text(json.dumps({"id": REV}))
+        else:
+            raise HTTPError(url, 404, "Not Found", None, None)
+
+    def fallback(tmp, ref):
+        assert ref == REV  # do not re-resolve main or substitute another revision
+        return {"fixture.md": b"fixture"}, LICENSE, ref
+
+    monkeypatch.setattr(importer, "download", missing_archive)
+    monkeypatch.setattr(importer, "git_sources", fallback)
+    assert importer.online_sources(tmp_path, "main")[2] == REV
+    assert importer.online_sources(tmp_path, REV)[2] == REV
+
+
+def test_commit_lookup_404_uses_git_main(tmp_path, monkeypatch):
+    def missing_commit(*args):
+        raise OSError("HTTP 404")
+
+    def fallback(tmp, ref):
+        assert ref == "main"
+        return {"fixture.md": b"fixture"}, LICENSE, REV
+
+    monkeypatch.setattr(importer, "download", missing_commit)
+    monkeypatch.setattr(importer, "git_sources", fallback)
+    assert importer.online_sources(tmp_path, "main")[2] == REV
+
+
+def test_sparse_git_fallback_reads_only_scope_and_license(tmp_path, monkeypatch):
+    source = tmp_path / "source.git"
+    source.mkdir()
+    git = lambda *args: subprocess.check_output(["git", "-C", str(source), *args], text=True).strip()
+    git("init", "-q", "-b", "main")
+    git("config", "uploadpack.allowFilter", "true")
+    scope = source / importer.SCOPE
+    (scope / "nested").mkdir(parents=True)
+    (source / "LICENSE").write_bytes(LICENSE)
+    (scope / "incident.md").write_bytes(b"Incident details")
+    (scope / "nested/capacity.md").write_bytes(b"Capacity details")
+    (scope / "image.png").write_bytes(b"not markdown")
+    (source / "unrelated.md").write_bytes(b"outside scope")
+    (scope / "link.md").symlink_to(source / "unrelated.md")
+    git("add", ".")
+    git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "Fixture")
+    revision = git("rev-parse", "HEAD")
+    monkeypatch.setattr(importer, "REPOSITORY", source.as_uri().removesuffix(".git"))
+
+    for ref, directory in (("main", "branch"), (revision, "pinned")):
+        work = tmp_path / directory
+        work.mkdir()
+        files, license_bytes, resolved = importer.git_sources(work, ref)
+        assert resolved == revision
+        assert license_bytes == LICENSE
+        assert files == {f"{importer.SCOPE}/incident.md": b"Incident details",
+                         f"{importer.SCOPE}/nested/capacity.md": b"Capacity details"}
+        assert not (work / "checkout" / importer.SCOPE / "image.png").exists()
+        assert not (work / "checkout/unrelated.md").exists()

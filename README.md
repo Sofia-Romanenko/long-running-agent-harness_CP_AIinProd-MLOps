@@ -125,8 +125,10 @@ retrieved documents. The agent can choose up to two retrieval rounds; it does
 not send the whole collection to the model.
 
 For the real-domain demonstration, the [GitLab corpus specification](data/gitlab_corpus/README.md)
-documents the pinned source, selection, chunking, license and provenance
-manifest. Import it without credentials using `python scripts/prepare_gitlab_corpus.py`.
+documents the source, selection, chunking, license and provenance manifest.
+Import it without credentials using `python scripts/prepare_gitlab_corpus.py`;
+the importer resolves the public main branch to an exact commit and records
+its SHA. To reproduce a snapshot, supply `--revision <full-sha>`.
 The source excerpts remain local in the ignored `var/` directory, while the
 import configuration and the experiment's source identifiers and checksums
 make the input reproducible. The GitLab experiment uses a separate research
@@ -449,7 +451,7 @@ model call.
 | `python scripts/real_llm_demo.py --output-dir var/reproduced` | real-model run (needs credentials; billed by provider) | `var/reproduced/real_llm.json` |
 | `python scripts/real_llm_demo.py --corpus extended --inspect-corpus` | preview the 30-document corpus manifest and first retrieval (no credentials or paid calls) | console |
 | `python scripts/real_llm_demo.py --corpus extended --skip-crash --output-dir var/extended_corpus` | additional real-model run with the expanded corpus and the same default retrieval limit | `var/extended_corpus/real_llm.json` |
-| `python scripts/prepare_gitlab_corpus.py` | download and chunk the pinned public GitLab Handbook snapshot (no key or paid calls) | `var/corpora/gitlab/` |
+| `python scripts/prepare_gitlab_corpus.py` | resolve, download and chunk a public GitLab Handbook snapshot (no key or paid calls) | `var/corpora/gitlab/` |
 | `python scripts/real_llm_demo.py --corpus gitlab --inspect-corpus` | validate source checksums and preview first retrieval with pinned source links (no paid calls) | console |
 | `python scripts/real_llm_demo.py --corpus gitlab --skip-crash --output-dir var/gitlab_experiment` | additional real-model demonstration using GitLab documentation | `var/gitlab_experiment/real_llm.json` |
 
