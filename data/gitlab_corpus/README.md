@@ -10,8 +10,8 @@ repository. No credentials or paid service are necessary for the import.
 - Official repository: <https://gitlab.com/gitlab-com/content-sites/handbook>
 - GitLab project ID: `42817607`
 - Revision: resolve the public `main` branch to an exact commit on the first
-  import; the full SHA is stored in the manifest. Pass `--revision <full-sha>`
-  to reproduce that snapshot.
+  import; the full SHA is stored in the manifest. The measured run used
+  `e696ce2ed8feeff912d452ca279377acb6172437` (see the command below).
 - Scope: `content/handbook/engineering/infrastructure-platforms`
 - License: the importer retrieves the exact upstream `LICENSE` at the pinned
   commit and preserves its copyright notice beside the local excerpts. The
@@ -31,7 +31,7 @@ for all issue comments or third-party materials.
 From the project directory with the virtual environment activated:
 
 ```bash
-python scripts/prepare_gitlab_corpus.py
+python scripts/prepare_gitlab_corpus.py --revision e696ce2ed8feeff912d452ca279377acb6172437
 python scripts/real_llm_demo.py --corpus gitlab --inspect-corpus
 ```
 
@@ -54,8 +54,11 @@ as omitted. Every excerpt includes the title, pinned source URL and revision.
 The generated `manifest.json` records actual source and chunk counts, source
 file hashes, excerpt hashes, selection parameters and the upstream license
 hash. The demo validates the generated chunk files against the manifest before
-making any API calls. The actual count depends on the available pages in the
-snapshot; the target of 120 pages is not a measured count until import succeeds.
+making any API calls. The measured snapshot contains 175 eligible pages; the fixed selection
+limit retains 120, yielding 530 chunks and 156,904 body words (164,577 words
+including the source headers). A fresh import of another commit may differ.
+The [published experiment result](../../report/results/gitlab/real_llm.json)
+retains all source and chunk hashes and the exact selection parameters.
 
 To inspect an already downloaded official archive without network access, pass
 `--archive path/to/handbook.tar.gz --license-file path/to/LICENSE

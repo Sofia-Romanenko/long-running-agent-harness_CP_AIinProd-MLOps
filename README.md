@@ -112,7 +112,7 @@ Two document collections are included, and a third can be imported from a public
 |---|---|---:|---:|---|
 | Baseline | `data/docs/` | 6 | 417 | Original fixture; unchanged for previously published experiments |
 | Extended | `data/docs_extended/` | 30 | 6,269 | Six byte-identical baseline documents plus 24 explicitly labelled synthetic operations documents |
-| GitLab Handbook | `var/corpora/gitlab/docs/` | Up to 120 source pages, split into chunks | Measured at import | Real corporate infrastructure documentation, imported from a pinned public source |
+| GitLab Handbook | `var/corpora/gitlab/docs/` | 530 chunks from 120 source pages | 156,904 body words (164,577 including metadata) | Real corporate infrastructure documentation, imported from a pinned public source |
 
 The synthetic extension elaborates the same Lumen scenario with incident
 reviews, migration and certificate controls, operational risks, customer
@@ -128,7 +128,8 @@ For the real-domain demonstration, the [GitLab corpus specification](data/gitlab
 documents the source, selection, chunking, license and provenance manifest.
 Import it without credentials using `python scripts/prepare_gitlab_corpus.py`;
 the importer resolves the public main branch to an exact commit and records
-its SHA. To reproduce a snapshot, supply `--revision <full-sha>`.
+its SHA. The measured snapshot is `e696ce2ed8feeff912d452ca279377acb6172437`;
+pass this SHA via `--revision` to reproduce the experiment input.
 The source excerpts remain local in the ignored `var/` directory, while the
 import configuration and the experiment's source identifiers and checksums
 make the input reproducible. The GitLab experiment uses a separate research
@@ -485,6 +486,26 @@ The completed [extended-corpus result](report/results/extended_corpus/real_llm.j
 and [published report](report/results/extended_corpus/final_report.md) are
 available separately from the baseline. The report explains the recovery of
 the result export after the job had already completed successfully.
+
+**Real corporate corpus demonstration.** One additional normal job on the
+public GitLab Handbook completed with Claude Opus 5.5: 120 source pages,
+530 chunks and 156,904 body words in the candidate collection; eight chunks
+retrieved from seven distinct pages over two rounds. The run committed 11
+steps, started eight LLM calls (all committed), succeeded in 75.78 s and
+created exactly one logical publication. Recorded usage was 25,566 input
+and 8,307 output tokens (33,873 total), with an estimated cost of $0.2684.
+The report cites six retrieved source pages and distinguishes documented
+policies from historical measurements, although it overgeneralizes regional
+hosting and treats a suspected holiday-related forecast error as certain.
+
+This is a real-domain generalization demonstration, not a controlled
+comparison against the synthetic Lumen scenario. See the [raw measured
+result](report/results/gitlab/real_llm.json), [published
+report](report/results/gitlab/final_report.md), [evidence
+review](report/results/gitlab/evidence_review.md) and [full
+write-up](report/REPORT.md). The raw result includes the pinned source
+revision and all source and chunk checksums; the upstream excerpts remain
+outside Git.
 
 **Controlled scheduling comparison.** `fair` and `fifo_capped` both have four
 global slots and a three-slot tenant cap; their comparison isolates scheduling.

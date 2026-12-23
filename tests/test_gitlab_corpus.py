@@ -199,3 +199,40 @@ def test_sparse_git_fallback_reads_only_scope_and_license(tmp_path, monkeypatch)
                          f"{importer.SCOPE}/nested/capacity.md": b"Capacity details"}
         assert not (work / "checkout" / importer.SCOPE / "image.png").exists()
         assert not (work / "checkout/unrelated.md").exists()
+
+
+def test_published_gitlab_result_has_traceable_evidence_and_consistent_totals():
+    """Validate the saved real-domain run without requiring GitLab or Anthropic."""
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    result_dir = root / "report/results/gitlab"
+    result = json.loads((result_dir / "real_llm.json").read_text())
+    corpus = result["corpus"]
+    run = result["runs"]["normal"]
+    docs = {d["doc_id"]: d for d in corpus["documents"]}
+    assert corpus["source_snapshot"]["revision"] == "e696ce2ed8feeff912d452ca279377acb6172437"
+    assert corpus["source_count"] == len(corpus["source_snapshot"]["sources"]) == 120
+    assert corpus["document_count"] == len(docs) == 530
+    assert corpus["body_word_count"] == sum(d["body_words"] for d in docs.values()) == 156904
+    assert corpus["word_count"] == sum(d["words"] for d in docs.values())
+    assert run["status"] == "SUCCEEDED"
+    assert len(run["steps"]) == 11
+    assert len(run["retrievals"]) == 2
+    selected = [doc_id for retrieval in run["retrievals"] for doc_id in retrieval["doc_ids"]]
+    assert selected == run["retrieved_document_ids"]
+    assert len(selected) == len(set(selected)) == 8
+    for src in run["retrieved_sources"]:
+        assert src["doc_id"] in selected
+        assert src["source_url"] == docs[src["doc_id"]]["source_url"]
+    retrieved_urls = {src["source_url"] for src in run["retrieved_sources"]}
+    report = run["report_markdown"]
+    cited = set(re.findall(r"https://[^)\s]+", report))
+    assert len(retrieved_urls) == 7
+    assert len(cited) == 6 and cited <= retrieved_urls
+    assert (result_dir / "final_report.md").read_text() == report + "\n"
+    assert len(run["calls"]) == run["llm_calls"] == 8
+    assert run["input_tokens"] == sum(call["input_tokens"] for call in run["calls"])
+    assert run["output_tokens"] == sum(call["output_tokens"] for call in run["calls"])
+    assert result["pubsvc"]["logical_publications"] == 1
+    assert result["pubsvc"]["duplicate_logical_publications"] == 0
